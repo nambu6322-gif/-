@@ -1,0 +1,2000 @@
+<title>빵판 배치 편집기</title>
+
+<style>
+/* ─────────────────────────────────────────────────────────────
+   토큰 — 라이트가 기본, 다크는 토큰만 재정의
+   ───────────────────────────────────────────────────────────── */
+:root {
+  color-scheme: light dark;
+
+  --bg:        #EDF0EE;
+  --surface:   #FFFFFF;
+  --surface-2: #F5F7F5;
+  --line:      #D3DAD7;
+  --line-soft: #E3E8E5;
+  --ink:       #16201C;
+  --ink-2:     #4A5854;
+  --ink-3:     #7C8B86;
+  --accent:    #1F6F6B;
+  --accent-in: #FFFFFF;
+  --accent-sf: #DCEAE8;
+  --warn:      #9A5B12;
+  --warn-sf:   #FBEEDC;
+
+  /* 보드 기판 — 기판은 두 테마 모두 크림색이므로, 기판 위에 그리는 것은
+     앱 표면(--surface)이 아니라 반드시 이 계열 색을 써야 한다 */
+  --board:      #E9E4D6;
+  --board-edge: #CFC8B6;
+  --channel:    #DED8C8;
+  --hole:       #B9B2A0;
+  --hole-in:    #8F8875;
+  --col-num:    #8C8471;
+  --part-body:  #FBF9F4;
+
+  /* 하이라이트 */
+  --net:        #1F6F6B;
+  --net-glow:   rgba(31,111,107,.24);
+
+  --shadow: 0 1px 2px rgba(20,32,28,.06), 0 8px 24px -12px rgba(20,32,28,.18);
+
+  --r-sm: 5px;
+  --r-md: 9px;
+  --r-lg: 14px;
+
+  --f-ui: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR",
+          ui-sans-serif, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --f-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #0E1412;
+    --surface:   #161E1B;
+    --surface-2: #1C2522;
+    --line:      #2C3733;
+    --line-soft: #232D2A;
+    --ink:       #E4EAE6;
+    --ink-2:     #A6B4AF;
+    --ink-3:     #74827D;
+    --accent:    #4FBDB4;
+    --accent-in: #06201E;
+    --accent-sf: #17322F;
+    --warn:      #E0A458;
+    --warn-sf:   #33270F;
+
+    --board:      #D6D1C2;
+    --board-edge: #A9A392;
+    --channel:    #C6C0AF;
+    --hole:       #9C9583;
+    --hole-in:    #6F6857;
+    --col-num:    #6E6757;
+    --part-body:  #F0ECE1;
+
+    --net:        #0E5F5A;
+    --net-glow:   rgba(14,95,90,.30);
+
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px -14px rgba(0,0,0,.7);
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg:        #0E1412;
+  --surface:   #161E1B;
+  --surface-2: #1C2522;
+  --line:      #2C3733;
+  --line-soft: #232D2A;
+  --ink:       #E4EAE6;
+  --ink-2:     #A6B4AF;
+  --ink-3:     #74827D;
+  --accent:    #4FBDB4;
+  --accent-in: #06201E;
+  --accent-sf: #17322F;
+  --warn:      #E0A458;
+  --warn-sf:   #33270F;
+
+  --board:      #D6D1C2;
+  --board-edge: #A9A392;
+  --channel:    #C6C0AF;
+  --hole:       #9C9583;
+  --hole-in:    #6F6857;
+  --col-num:    #6E6757;
+
+  --net:        #0E5F5A;
+  --net-glow:   rgba(14,95,90,.30);
+
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 28px -14px rgba(0,0,0,.7);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* ── 앱 셸 ───────────────────────────────────────────────── */
+.app {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.brand .sub {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.bar-spacer { flex: 1 1 auto; }
+.bar-group { display: flex; align-items: center; gap: 6px; }
+
+button {
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: background .12s ease, border-color .12s ease;
+}
+button:hover:not(:disabled) { background: var(--surface-2); border-color: var(--ink-3); }
+button:disabled { opacity: .4; cursor: default; }
+button.primary {
+  background: var(--accent);
+  color: var(--accent-in);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+button.ghost { background: transparent; border-color: transparent; color: var(--ink-2); }
+button.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+
+label.field { display: flex; flex-direction: column; gap: 4px; }
+label.field > span {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+input[type="text"], select {
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 6px 8px;
+  width: 100%;
+  min-width: 0;
+}
+input[type="text"]:focus, select:focus { border-color: var(--accent); outline: none; }
+input[type="range"] { accent-color: var(--accent); width: 96px; }
+
+/* ── 상태 스트립 ─────────────────────────────────────────── */
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 16px;
+  font-size: 12.5px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--ink-2);
+  min-height: 34px;
+}
+.hint.active { background: var(--accent-sf); color: var(--ink); }
+.hint.draft  { background: var(--warn-sf); color: var(--warn); }
+.hint .step {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--accent-in);
+}
+
+/* ── 본문 3단 ────────────────────────────────────────────── */
+.main {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr) 296px;
+  min-height: 0;
+}
+
+.panel {
+  background: var(--surface);
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.panel.left  { border-right: 1px solid var(--line); }
+.panel.right { border-left: 1px solid var(--line); }
+
+.sec { display: flex; flex-direction: column; gap: 8px; }
+.sec > h2 {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* ── 부품 팔레트 ─────────────────────────────────────────── */
+.parts { display: flex; flex-direction: column; gap: 4px; }
+.part {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+}
+.part:hover { background: var(--surface-2); border-color: var(--ink-3); }
+.part[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-sf);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.part svg { flex: 0 0 auto; }
+.part .nm { font-size: 12.5px; font-weight: 600; }
+.part .pin { font-family: var(--f-mono); font-size: 10px; color: var(--ink-3); margin-left: auto; }
+
+/* 색 선택 */
+.swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+.sw {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+  cursor: pointer;
+  padding: 0;
+}
+.sw[aria-pressed="true"] { border-color: var(--ink); }
+
+/* ── 캔버스 ──────────────────────────────────────────────── */
+.stage {
+  overflow: auto;
+  padding: 20px;
+  background:
+    radial-gradient(circle at 1px 1px, var(--line-soft) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--bg);
+  min-width: 0;
+}
+.stage.placing { cursor: crosshair; }
+svg.board { display: block; touch-action: none; user-select: none; }
+
+/* SVG 클래스 */
+.hole-hit { fill: transparent; }
+.stage.placing .hole-hit { cursor: crosshair; }
+
+.part-g { cursor: grab; }
+.part-g.dragging { cursor: grabbing; }
+.part-g.sel .body-outline { stroke-dasharray: 3 2.5; }
+.lbl-g { cursor: move; }
+.lbl {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  paint-order: stroke fill;
+  stroke: var(--board);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+.rowlbl, .collbl {
+  font-family: var(--f-mono);
+  font-size: 10px;
+  fill: var(--col-num);
+  font-weight: 600;
+}
+.raillbl {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.handle { fill: var(--part-body); stroke: var(--net); stroke-width: 1.8; cursor: crosshair; }
+
+/* ── 인스펙터 ────────────────────────────────────────────── */
+.rows { display: flex; flex-direction: column; gap: 10px; }
+.kv {
+  display: flex; justify-content: space-between; gap: 10px;
+  font-size: 12.5px; padding: 4px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.kv dt { color: var(--ink-3); margin: 0; }
+.kv dd { margin: 0; font-family: var(--f-mono); font-weight: 600; text-align: right; }
+
+.empty {
+  font-size: 12.5px; color: var(--ink-3);
+  padding: 16px 12px; text-align: center;
+  border: 1px dashed var(--line); border-radius: var(--r-md);
+  line-height: 1.6;
+}
+
+.bom { display: flex; flex-direction: column; gap: 2px; }
+.bom-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 5px 6px; border-radius: var(--r-sm);
+  font-size: 12.5px;
+}
+.bom-row:hover { background: var(--surface-2); }
+.bom-row input { accent-color: var(--accent); margin: 0; flex: 0 0 auto; }
+.bom-row .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; box-shadow: 0 0 0 1px var(--line); }
+.bom-row .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bom-row .qty { font-family: var(--f-mono); font-size: 11.5px; color: var(--ink-3); }
+.bom-row.done .nm { text-decoration: line-through; color: var(--ink-3); }
+
+.note {
+  font-size: 11.5px; line-height: 1.6; color: var(--ink-3);
+  border-left: 2px solid var(--line); padding-left: 10px;
+}
+
+.io-box {
+  font-family: var(--f-mono); font-size: 11px;
+  width: 100%; height: 120px; resize: vertical;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--ink);
+  padding: 8px;
+}
+
+kbd {
+  font-family: var(--f-mono); font-size: 10.5px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  border-bottom-width: 2px; border-radius: 4px;
+  padding: 1px 4px; color: var(--ink-2);
+}
+
+/* ── 반응형 ──────────────────────────────────────────────── */
+@media (max-width: 1080px) {
+  .app { height: auto; min-height: 100vh; }
+  .main { grid-template-columns: 1fr; }
+  .panel {
+    overflow-y: visible;
+    border: none !important;
+    border-bottom: 1px solid var(--line) !important;
+  }
+  .panel.left .parts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
+  /* 좁은 화면에서는 보드가 먼저 — 팔레트를 다 지나 스크롤하게 두지 않는다 */
+  .stage { order: -1; max-height: 62vh; border-bottom: 1px solid var(--line); }
+}
+
+/* ── 인쇄 ────────────────────────────────────────────────── */
+@media print {
+  .bar, .hint, .panel.left, .no-print { display: none !important; }
+  .app { height: auto; display: block; }
+  .main { display: block; }
+  .stage { overflow: visible; padding: 0; background: #fff; max-height: none; }
+  /* 확대 배율과 무관하게 종이 폭에 맞춘다 — viewBox 가 알아서 줄여 준다 */
+  svg.board { width: 100% !important; height: auto !important; }
+  .panel.right { border: none; padding: 12px 0 0; page-break-inside: avoid; }
+  body { background: #fff; }
+  .io-wrap { display: none !important; }
+}
+</style>
+
+<div class="app">
+
+  <header class="bar">
+    <div class="brand">
+      <h1>빵판 배치 편집기</h1>
+      <span class="sub" id="brand-sub">830핀 · 60열</span>
+    </div>
+
+    <div class="bar-spacer"></div>
+
+    <div class="bar-group">
+      <button id="btn-undo" class="ghost" title="실행 취소 (Ctrl+Z)">되돌리기</button>
+      <button id="btn-redo" class="ghost" title="다시 실행 (Ctrl+Shift+Z)">다시</button>
+    </div>
+
+    <div class="bar-group">
+      <label class="field" style="flex-direction:row;align-items:center;gap:7px">
+        <span>확대</span>
+        <input type="range" id="zoom" min="55" max="180" step="5" value="100">
+      </label>
+      <button id="btn-fit" class="ghost" title="보드 전체가 보이게 맞춥니다">맞춤</button>
+      <label style="display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--ink-2)">
+        <input type="checkbox" id="show-labels" checked style="accent-color:var(--accent)"> 라벨
+      </label>
+      <button id="btn-tidy" title="겹친 라벨을 자동으로 밀어냅니다">라벨 정리</button>
+    </div>
+
+    <div class="bar-group">
+      <button id="btn-print">인쇄 / PDF</button>
+      <button id="btn-reset" class="ghost">초안으로</button>
+    </div>
+  </header>
+
+  <div class="hint" id="hint" role="status" aria-live="polite"></div>
+
+  <div class="main">
+
+    <!-- ── 좌: 부품 팔레트 ── -->
+    <aside class="panel left">
+      <div class="sec">
+        <h2>부품 놓기</h2>
+        <div class="parts" id="palette"></div>
+      </div>
+
+      <div class="sec">
+        <h2>색</h2>
+        <div class="swatches" id="swatches"></div>
+        <p class="note">색으로 회로 구역을 구분합니다 — 빨강 전원, 파랑 입력, 초록 중간, 보라 출력.</p>
+      </div>
+
+      <div class="sec">
+        <h2>레일 이름</h2>
+        <div class="rows" id="rail-fields"></div>
+      </div>
+
+      <div class="sec">
+        <h2>단축키</h2>
+        <p class="note">
+          <kbd>Esc</kbd> 취소 · <kbd>Del</kbd> 삭제<br>
+          <kbd>←↑→↓</kbd> 한 칸 이동 · <kbd>R</kbd> 뒤집기<br>
+          <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기
+        </p>
+      </div>
+    </aside>
+
+    <!-- ── 중앙: 보드 ── -->
+    <section class="stage" id="stage">
+      <svg class="board" id="board" xmlns="http://www.w3.org/2000/svg"></svg>
+    </section>
+
+    <!-- ── 우: 인스펙터 + BOM ── -->
+    <aside class="panel right">
+      <div class="sec">
+        <h2>선택한 부품</h2>
+        <div id="inspector"></div>
+      </div>
+
+      <div class="sec">
+        <h2>연결 확인</h2>
+        <div id="netinfo"></div>
+      </div>
+
+      <div class="sec">
+        <h2>부품 목록</h2>
+        <div class="bom" id="bom"></div>
+      </div>
+
+      <div class="sec io-wrap">
+        <h2>저장 / 불러오기</h2>
+        <textarea class="io-box" id="io" spellcheck="false" aria-label="배치 데이터 JSON"></textarea>
+        <div class="bar-group">
+          <button id="btn-copy">복사</button>
+          <button id="btn-load">붙여넣은 것 불러오기</button>
+        </div>
+        <p class="note">브라우저에 자동 저장됩니다. 다른 기기로 옮기려면 위 내용을 복사해 두세요.</p>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ══════════════════════════════════════════════════════════════
+   1. 보드 기하 — 830핀 빵판
+   ══════════════════════════════════════════════════════════════ */
+
+const COLS  = 60;
+const PITCH = 22;
+const PAD_L = 54;
+const PAD_R = 54;
+const PAD_T = 40;
+const PAD_B = 22;
+
+// 위에서 아래로: +레일, −레일, A~E, (중앙 골), F~J, 레일, 레일
+const ROWS = [
+  { id: "TP", kind: "rail", mul: 0    },
+  { id: "TN", kind: "rail", mul: 1    },
+  { id: "A",  kind: "term", mul: 2.9  },
+  { id: "B",  kind: "term", mul: 3.9  },
+  { id: "C",  kind: "term", mul: 4.9  },
+  { id: "D",  kind: "term", mul: 5.9  },
+  { id: "E",  kind: "term", mul: 6.9  },
+  { id: "F",  kind: "term", mul: 9.0  },
+  { id: "G",  kind: "term", mul: 10.0 },
+  { id: "H",  kind: "term", mul: 11.0 },
+  { id: "I",  kind: "term", mul: 12.0 },
+  { id: "J",  kind: "term", mul: 13.0 },
+  { id: "BP", kind: "rail", mul: 14.9 },
+  { id: "BN", kind: "rail", mul: 15.9 },
+];
+const ROW_BY_ID = Object.fromEntries(ROWS.map(r => [r.id, r]));
+const ROW_IDS   = ROWS.map(r => r.id);
+const RAIL_IDS  = ["TP", "TN", "BP", "BN"];
+
+const BOARD_W = PAD_L + COLS * PITCH + PAD_R;
+const BOARD_H = PAD_T + (16.9 * PITCH) + PAD_B;
+
+const holeX = col => PAD_L + (col - 1) * PITCH + PITCH / 2;
+const holeY = row => PAD_T + ROW_BY_ID[row].mul * PITCH + PITCH / 2;
+
+function parseHole(h) {
+  const m = /^([A-Z]+)(\d+)$/.exec(h || "");
+  if (!m) return null;
+  const row = m[1], col = +m[2];
+  if (!ROW_BY_ID[row] || col < 1 || col > COLS) return null;
+  return { row, col };
+}
+const mkHole = (row, col) => row + col;
+function hx(h) { const p = parseHole(h); return p ? holeX(p.col) : 0; }
+function hy(h) { const p = parseHole(h); return p ? holeY(p.row) : 0; }
+
+/** 빵판의 전기적 노드: 레일 4개 + 열마다 위(A–E)/아래(F–J) 스트립 */
+function baseNet(h) {
+  const p = parseHole(h);
+  if (!p) return null;
+  if (ROW_BY_ID[p.row].kind === "rail") return "RAIL:" + p.row;
+  return ("ABCDE".includes(p.row) ? "L:" : "U:") + p.col;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   2. 배선 색 — 회로 구역을 뜻하는 콘텐츠 색 (테마와 무관하게 유지)
+   ══════════════════════════════════════════════════════════════ */
+
+const WIRE_COLORS = {
+  red:    { hex: "#CE3B2F", nm: "빨강 · 전원" },
+  black:  { hex: "#33373A", nm: "검정 · 0V"   },
+  blue:   { hex: "#2C6BC9", nm: "파랑 · 입력" },
+  green:  { hex: "#1D8A50", nm: "초록 · 중간" },
+  purple: { hex: "#7A44B0", nm: "보라 · 출력" },
+  orange: { hex: "#DD7A1B", nm: "주황"        },
+  yellow: { hex: "#C99A06", nm: "노랑"        },
+  gray:   { hex: "#75807C", nm: "회색"        },
+};
+const colorHex = c => (WIRE_COLORS[c] || WIRE_COLORS.gray).hex;
+
+/* ══════════════════════════════════════════════════════════════
+   3. 부품 정의
+   ══════════════════════════════════════════════════════════════ */
+
+const PART_TYPES = {
+  wire:  { nm: "점퍼선",     pins: 2, hint: "2핀" },
+  res:   { nm: "저항",       pins: 2, hint: "2핀" },
+  cap:   { nm: "세라믹/필름", pins: 2, hint: "2핀" },
+  ecap:  { nm: "전해 콘덴서", pins: 2, hint: "극성" },
+  dip8:  { nm: "IC (DIP-8)", pins: 8, hint: "8핀" },
+  pot:   { nm: "가변저항",   pins: 3, hint: "3핀" },
+  lead:  { nm: "외부 단자",   pins: 1, hint: "1핀" },
+};
+const TYPE_ORDER = ["wire", "res", "cap", "ecap", "dip8", "pot", "lead"];
+
+/* 저항 색띠 — 값에서 실제 띠 색을 계산 */
+const BAND = ["#1A1A1A","#7A4A22","#C33","#E08020","#E0C020","#2E9E4F","#2C6BC9","#7A44B0","#9AA0A4","#F2F2F2"];
+function ohmsOf(v) {
+  const m = /^\s*([\d.]+)\s*([kKmMrR]?)/.exec(String(v || ""));
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  if (!isFinite(n)) return null;
+  const mult = { k: 1e3, K: 1e3, m: 1e6, M: 1e6 }[m[2]] || 1;
+  return n * mult;
+}
+function bandsOf(v) {
+  const r = ohmsOf(v);
+  if (!r || r < 1) return null;
+  let exp = 0, x = r;
+  while (x >= 100) { x /= 10; exp++; }
+  while (x < 10)   { x *= 10; exp--; }
+  const d = Math.round(x);
+  if (exp < 0 || exp > 9) return null;
+  return [BAND[Math.floor(d / 10)], BAND[d % 10], BAND[exp]];
+}
+
+/* ══════════════════════════════════════════════════════════════
+   4. 초기 문서 — 올려주신 이미지에서 옮긴 초안
+   ══════════════════════════════════════════════════════════════ */
+
+let UID = 0;
+const uid = () => "p" + (++UID);
+
+const P = (type, pins, label, color, extra) =>
+  Object.assign({ id: uid(), type, pins, label: label || "", color: color || "gray", lo: null }, extra || {});
+
+function seedDoc() {
+  UID = 0;
+  return {
+    rails: { TP: "+9V", TN: "0V", BP: "0V", BN: "VG" },
+    parts: [
+      /* ── 전원부 (빨강) ──
+         10kΩ 두 개로 +9V 를 반 나눠 가상 접지(VG)를 만든다.
+         같은 열에 겹쳐 꽂으면 서로 가리므로 4열·6열로 나누고 잠퍼로 이었다. */
+      P("lead", ["TP1"],        "배터리 +",  "red"),
+      P("lead", ["TN1"],        "배터리 −",  "black"),
+      P("wire", ["TN3", "BP3"], "0V 연결",   "black"),
+      P("res",  ["TP4", "A4"],  "10kΩ",      "red"),
+      P("wire", ["C4", "C6"],   "",          "red"),
+      P("res",  ["A6", "TN6"],  "10kΩ",      "red"),
+      P("wire", ["D4", "BN4"],  "→ VG",      "purple"),
+      P("ecap", ["BN8", "BP8"], "10µF",      "red"),
+      P("cap",  ["TP12", "TN12"], "100nF",   "red"),
+      P("cap",  ["TP24", "TN24"], "100nF",   "red"),
+      P("cap",  ["TP44", "TN44"], "100nF",   "red"),
+
+      /* ── 입력부 (파랑) ── */
+      P("lead", ["A9"],          "입력 TIP",    "blue"),
+      P("lead", ["TN9"],         "입력 SLEEVE", "black"),
+      P("res",  ["B9", "B13"],   "4.7kΩ",       "blue"),
+      P("cap",  ["C13", "C17"],  "1µF",         "blue"),
+      P("wire", ["D17", "G22"],  "→ U1 2번",    "blue"),
+
+      /* ── U1 ── */
+      P("dip8", ["F21"],         "U1",          "black"),
+      P("wire", ["B22", "B23"],  "6↔7",         "green"),
+      P("res",  ["G22", "G27"],  "100kΩ",       "blue"),
+      P("res",  ["I23", "I27"],  "1kΩ",         "blue"),
+      P("res",  ["J22", "J26"],  "100kΩ",       "blue"),
+      P("ecap", ["I29", "BP29"], "10µF",        "blue"),
+
+      /* ── 중간부 (초록) ── */
+      P("wire", ["C21", "G37"],  "② → ③",       "green"),
+      P("wire", ["D22", "G41"],  "③ → ④",       "green"),
+      P("res",  ["G31", "G35"],  "R1 4.7kΩ",    "green"),
+      P("res",  ["H36", "H40"],  "R2 4.7kΩ",    "green"),
+      P("ecap", ["I36", "I40"],  "22µF",        "green"),
+      P("cap",  ["J37", "BP37"], "10nF",        "green"),
+      P("lead", ["G41"],         "VR 왼쪽",      "green"),
+      P("lead", ["H43"],         "VR 가운데",    "purple"),
+
+      /* ── 출력부 (보라) ── */
+      P("dip8", ["F46"],         "U2",          "black"),
+      P("wire", ["H43", "G46"],  "→ U2",        "purple"),
+      P("res",  ["G47", "G52"],  "Rf 47kΩ",     "purple"),
+      P("cap",  ["H50", "H53"],  "Cf 1nF",      "purple"),
+      P("ecap", ["G53", "G56"],  "100µF",       "purple"),
+      P("lead", ["G57"],         "잭 TIP",       "purple"),
+      P("lead", ["BP57"],        "잭 SLEEVE",    "black"),
+    ],
+  };
+}
+
+/* ══════════════════════════════════════════════════════════════
+   5. 상태
+   ══════════════════════════════════════════════════════════════ */
+
+const STORE_KEY = "breadboard-editor/v1";
+
+const state = {
+  doc: null,
+  sel: null,          // 선택한 부품 id
+  hoverNet: null,     // 강조 중인 노드
+  pinNet: null,       // 클릭으로 고정한 노드
+  placing: null,      // { type, buf: [holeId...] }
+  color: "green",
+  showLabels: true,
+  zoom: 1,
+  checked: new Set(), // BOM 체크
+  undo: [],
+  redo: [],
+  dirty: false,       // 초안에서 바뀌었는지
+};
+
+const snap    = () => JSON.stringify(state.doc);
+const restore = s  => { state.doc = JSON.parse(s); };
+
+function commit(fn) {
+  const before = snap();
+  fn();
+  const after = snap();
+  if (before === after) return;
+  state.undo.push(before);
+  if (state.undo.length > 80) state.undo.shift();
+  state.redo.length = 0;
+  state.dirty = true;
+  save();
+  render();
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      doc: state.doc,
+      checked: [...state.checked],
+      dirty: state.dirty,
+    }));
+  } catch (e) { /* 저장이 막혀 있어도 편집은 계속 */ }
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return false;
+    const o = JSON.parse(raw);
+    if (!o || !o.doc || !Array.isArray(o.doc.parts)) return false;
+    state.doc = o.doc;
+    state.checked = new Set(o.checked || []);
+    state.dirty = !!o.dirty;
+    UID = state.doc.parts.reduce((mx, p) => Math.max(mx, +String(p.id).slice(1) || 0), 0);
+    return true;
+  } catch (e) { return false; }
+}
+
+const partById = id => state.doc.parts.find(p => p.id === id) || null;
+
+/* ══════════════════════════════════════════════════════════════
+   6. 노드 계산 — 스트립 + 점퍼선을 union-find로 묶음
+   ══════════════════════════════════════════════════════════════ */
+
+function buildNets() {
+  const parent = new Map();
+  const find = a => {
+    if (!parent.has(a)) parent.set(a, a);
+    while (parent.get(a) !== a) { parent.set(a, parent.get(parent.get(a))); a = parent.get(a); }
+    return a;
+  };
+  const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+
+  RAIL_IDS.forEach(r => find("RAIL:" + r));
+  for (let c = 1; c <= COLS; c++) { find("L:" + c); find("U:" + c); }
+
+  for (const p of state.doc.parts) {
+    if (p.type !== "wire") continue;
+    const ns = p.pins.map(baseNet).filter(Boolean);
+    for (let i = 1; i < ns.length; i++) union(ns[0], ns[i]);
+  }
+  return { find };
+}
+
+function holesInNet(root, find) {
+  const out = [];
+  for (const r of ROWS) {
+    for (let c = 1; c <= COLS; c++) {
+      const h = mkHole(r.id, c);
+      const b = baseNet(h);
+      if (b && find(b) === root) out.push(h);
+    }
+  }
+  return out;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   7. SVG 렌더링
+   ══════════════════════════════════════════════════════════════ */
+
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("board");
+const stage = document.getElementById("stage");
+
+function el(name, attrs, kids) {
+  const n = document.createElementNS(NS, name);
+  for (const k in (attrs || {})) {
+    if (attrs[k] === null || attrs[k] === undefined) continue;
+    n.setAttribute(k, attrs[k]);
+  }
+  (kids || []).forEach(c => n.appendChild(c));
+  return n;
+}
+const txt = (s, attrs) => { const n = el("text", attrs); n.textContent = s; return n; };
+
+function drawSubstrate() {
+  const g = el("g", { "class": "substrate" });
+
+  g.appendChild(el("rect", {
+    x: 8, y: 8, width: BOARD_W - 16, height: BOARD_H - 16,
+    rx: 8, fill: "var(--board)", stroke: "var(--board-edge)", "stroke-width": 1,
+  }));
+
+  // 중앙 골
+  const chanY = PAD_T + 7.55 * PITCH;
+  g.appendChild(el("rect", {
+    x: 8, y: chanY, width: BOARD_W - 16, height: PITCH * 0.9,
+    fill: "var(--channel)",
+  }));
+
+  // 레일 표시선 + 이름
+  const railPairs = [["TP", "TN"], ["BP", "BN"]];
+  railPairs.forEach(pair => {
+    pair.forEach(rid => {
+      const y = holeY(rid);
+      const isPos = state.doc.rails[rid].includes("+") || /9V|V\+/i.test(state.doc.rails[rid]);
+      const col = isPos ? colorHex("red") : (state.doc.rails[rid] === "VG" ? colorHex("purple") : colorHex("black"));
+      g.appendChild(el("line", {
+        x1: PAD_L - 12, y1: y, x2: PAD_L + COLS * PITCH + 12, y2: y,
+        stroke: col, "stroke-width": 1.1, opacity: .5,
+      }));
+      [PAD_L - 18, PAD_L + COLS * PITCH + 18].forEach((x, i) => {
+        g.appendChild(txt(state.doc.rails[rid], {
+          x, y: y + 3.5, "class": "raillbl", fill: col,
+          "text-anchor": i === 0 ? "end" : "start",
+        }));
+      });
+    });
+  });
+
+  // 행 문자
+  ROWS.filter(r => r.kind === "term").forEach(r => {
+    [PAD_L - 16, PAD_L + COLS * PITCH + 16].forEach((x, i) => {
+      g.appendChild(txt(r.id, {
+        x, y: holeY(r.id) + 3.5, "class": "rowlbl",
+        "text-anchor": i === 0 ? "end" : "start",
+      }));
+    });
+  });
+
+  // 열 번호 (5칸마다) — 위/아래 두 군데
+  for (let c = 1; c <= COLS; c += 5) {
+    [PAD_T + 2.15 * PITCH, PAD_T + 13.95 * PITCH].forEach(y => {
+      g.appendChild(txt(String(c), { x: holeX(c), y, "class": "collbl", "text-anchor": "middle" }));
+    });
+  }
+  return g;
+}
+
+function drawHoles() {
+  const g = el("g", { "class": "holes" });
+  for (const r of ROWS) {
+    for (let c = 1; c <= COLS; c++) {
+      const x = holeX(c), y = holeY(r.id);
+      g.appendChild(el("rect", {
+        x: x - 3.2, y: y - 3.2, width: 6.4, height: 6.4, rx: 1.4,
+        fill: "var(--hole)",
+      }));
+      g.appendChild(el("rect", {
+        x: x - 1.5, y: y - 1.5, width: 3, height: 3, rx: .6,
+        fill: "var(--hole-in)",
+      }));
+    }
+  }
+  return g;
+}
+
+function drawHitLayer() {
+  const g = el("g", { "class": "hits" });
+  for (const r of ROWS) {
+    for (let c = 1; c <= COLS; c++) {
+      const h = mkHole(r.id, c);
+      const n = el("rect", {
+        x: holeX(c) - PITCH / 2, y: holeY(r.id) - PITCH / 2,
+        width: PITCH, height: PITCH,
+        "class": "hole-hit", "data-hole": h,
+      });
+      n.appendChild(el("title", {}, [])).textContent = h;
+      g.appendChild(n);
+    }
+  }
+  return g;
+}
+
+function drawNetHighlight(find) {
+  const g = el("g", { "class": "nethl", "pointer-events": "none" });
+  const root = state.pinNet || state.hoverNet;
+  if (!root) return g;
+  for (const h of holesInNet(root, find)) {
+    g.appendChild(el("circle", {
+      cx: hx(h), cy: hy(h), r: 7.5,
+      fill: "var(--net-glow)", stroke: "var(--net)", "stroke-width": 1.1,
+    }));
+  }
+  return g;
+}
+
+/* ── 부품별 그리기 ─────────────────────────────────────────── */
+
+function leadLine(x1, y1, x2, y2, col) {
+  return el("line", { x1, y1, x2, y2, stroke: col, "stroke-width": 2, "stroke-linecap": "round" });
+}
+function endDot(x, y, col) {
+  return el("circle", { cx: x, cy: y, r: 3.4, fill: col });
+}
+
+function drawWire(p, col) {
+  const g = el("g");
+  const [a, b] = p.pins;
+  const x1 = hx(a), y1 = hy(a), x2 = hx(b), y2 = hy(b);
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  // 실제 점퍼선처럼 살짝 들린 호
+  const lift = Math.min(26, 6 + len * 0.16);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const nx = -dy / (len || 1), ny = dx / (len || 1);
+  const cx = mx + nx * lift, cy = my + ny * lift;
+  g.appendChild(el("path", {
+    d: `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`,
+    fill: "none", stroke: col, "stroke-width": 2.4, "stroke-linecap": "round",
+    "class": "body-outline",
+  }));
+  g.appendChild(endDot(x1, y1, col));
+  g.appendChild(endDot(x2, y2, col));
+  return { g, anchor: { x: cx * .5 + mx * .5, y: cy * .5 + my * .5 } };
+}
+
+function twoPinFrame(p, col, bodyLen) {
+  const [a, b] = p.pins;
+  const x1 = hx(a), y1 = hy(a), x2 = hx(b), y2 = hy(b);
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const half = Math.min(bodyLen, Math.max(len * 0.42, 6)) / 2;
+  const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+  return { x1, y1, x2, y2, ux, uy, mx, my, half, ang, len };
+}
+
+function drawRes(p, col) {
+  const g = el("g");
+  const f = twoPinFrame(p, col, 34);
+  const bw = f.half * 2, bh = 11;
+  g.appendChild(leadLine(f.x1, f.y1, f.mx - f.ux * f.half, f.my - f.uy * f.half, col));
+  g.appendChild(leadLine(f.mx + f.ux * f.half, f.my + f.uy * f.half, f.x2, f.y2, col));
+
+  const body = el("g", { transform: `translate(${f.mx} ${f.my}) rotate(${f.ang})` });
+  body.appendChild(el("rect", {
+    x: -bw / 2, y: -bh / 2, width: bw, height: bh, rx: 4,
+    fill: "var(--part-body)", stroke: col, "stroke-width": 1.8, "class": "body-outline",
+  }));
+  const bands = bandsOf(p.label);
+  if (bands && bw > 20) {
+    bands.forEach((c, i) => {
+      body.appendChild(el("rect", {
+        x: -bw / 2 + 5 + i * 5, y: -bh / 2 + 1.6, width: 2.6, height: bh - 3.2,
+        fill: c, rx: .6,
+      }));
+    });
+  }
+  g.appendChild(body);
+  g.appendChild(endDot(f.x1, f.y1, col));
+  g.appendChild(endDot(f.x2, f.y2, col));
+  return { g, anchor: { x: f.mx, y: f.my } };
+}
+
+function drawCap(p, col) {
+  const g = el("g");
+  const f = twoPinFrame(p, col, 12);
+  const gap = 3.2, plate = 13;
+  g.appendChild(leadLine(f.x1, f.y1, f.mx - f.ux * gap, f.my - f.uy * gap, col));
+  g.appendChild(leadLine(f.mx + f.ux * gap, f.my + f.uy * gap, f.x2, f.y2, col));
+  const body = el("g", { transform: `translate(${f.mx} ${f.my}) rotate(${f.ang})`, "class": "body-outline" });
+  [-gap, gap].forEach(off => {
+    body.appendChild(el("line", {
+      x1: off, y1: -plate / 2, x2: off, y2: plate / 2,
+      stroke: col, "stroke-width": 2.6, "stroke-linecap": "round",
+    }));
+  });
+  g.appendChild(body);
+  g.appendChild(endDot(f.x1, f.y1, col));
+  g.appendChild(endDot(f.x2, f.y2, col));
+  return { g, anchor: { x: f.mx, y: f.my } };
+}
+
+function drawEcap(p, col) {
+  const g = el("g");
+  const f = twoPinFrame(p, col, 12);
+  const gap = 3.6, plate = 14;
+  g.appendChild(leadLine(f.x1, f.y1, f.mx - f.ux * gap, f.my - f.uy * gap, col));
+  g.appendChild(leadLine(f.mx + f.ux * gap, f.my + f.uy * gap, f.x2, f.y2, col));
+  const body = el("g", { transform: `translate(${f.mx} ${f.my}) rotate(${f.ang})`, "class": "body-outline" });
+  // 첫 번째 핀이 + — 곧은 판
+  body.appendChild(el("line", {
+    x1: -gap, y1: -plate / 2, x2: -gap, y2: plate / 2,
+    stroke: col, "stroke-width": 2.6, "stroke-linecap": "round",
+  }));
+  // − 는 굽은 판
+  body.appendChild(el("path", {
+    d: `M ${gap + 2.4} ${-plate / 2} Q ${gap - 2.6} 0 ${gap + 2.4} ${plate / 2}`,
+    fill: "none", stroke: col, "stroke-width": 2.6, "stroke-linecap": "round",
+  }));
+  // + 표시
+  body.appendChild(el("path", {
+    d: `M ${-gap - 7} -8 h 5 M ${-gap - 4.5} -10.5 v 5`,
+    stroke: col, "stroke-width": 1.6, "stroke-linecap": "round",
+  }));
+  g.appendChild(body);
+  g.appendChild(endDot(f.x1, f.y1, col));
+  g.appendChild(endDot(f.x2, f.y2, col));
+  return { g, anchor: { x: f.mx, y: f.my } };
+}
+
+/** DIP-8: 1번 핀 구멍만 저장하고 나머지 7핀은 계산 —
+    중앙 골을 걸치도록 아래줄에 1–4, 바로 위 줄에 8–5 */
+function dipPins(p) {
+  const o = parseHole(p.pins[0]);
+  if (!o) return [];
+  const upperRow = ROW_IDS[Math.max(0, ROW_IDS.indexOf(o.row) - 1)];
+  const out = [];
+  for (let i = 0; i < 4; i++) out.push(mkHole(o.row, o.col + i));     // 1–4
+  for (let i = 3; i >= 0; i--) out.push(mkHole(upperRow, o.col + i)); // 5–8
+  return out;
+}
+
+function drawDip8(p, col) {
+  const g = el("g");
+  const pins = dipPins(p);
+  if (pins.length < 8) return { g, anchor: { x: 0, y: 0 } };
+  const o = parseHole(p.pins[0]);
+  const x0 = holeX(o.col) - PITCH * .55;
+  const w = PITCH * 3 + PITCH * 1.1;
+  const li = ROW_IDS.indexOf(o.row);
+  const yLow = holeY(o.row), yUp = holeY(ROW_IDS[Math.max(0, li - 1)]);
+  const yTop = Math.min(yLow, yUp) - 6, h = Math.abs(yLow - yUp) + 12;
+
+  pins.forEach(hh => g.appendChild(endDot(hx(hh), hy(hh), "#8A8A8A")));
+
+  g.appendChild(el("rect", {
+    x: x0, y: yTop, width: w, height: h, rx: 3,
+    fill: "#22262A", stroke: "#0D0F11", "stroke-width": 1.2, "class": "body-outline",
+  }));
+  // 1번 핀 쪽 홈
+  g.appendChild(el("path", {
+    d: `M ${x0} ${yTop + h / 2 - 5} a 5 5 0 0 0 0 10`,
+    fill: "#0D0F11",
+  }));
+  // 핀 번호
+  pins.forEach((hh, i) => {
+    g.appendChild(txt(String(i + 1), {
+      x: hx(hh), y: (i < 4 ? yTop + h - 4 : yTop + 8.5),
+      "text-anchor": "middle", "font-size": 8,
+      "font-family": "var(--f-mono)", fill: "#B9C1C4",
+    }));
+  });
+  return { g, anchor: { x: x0 + w / 2, y: yTop + h / 2 } };
+}
+
+function drawPot(p, col) {
+  const g = el("g");
+  const o = parseHole(p.pins[0]);
+  if (!o) return { g, anchor: { x: 0, y: 0 } };
+  const pins = [0, 1, 2].map(i => mkHole(o.row, o.col + i));
+  const cx = holeX(o.col + 1), cy = holeY(o.row);
+  pins.forEach(hh => {
+    g.appendChild(leadLine(hx(hh), hy(hh), cx, cy - 14, col));
+    g.appendChild(endDot(hx(hh), hy(hh), col));
+  });
+  g.appendChild(el("circle", {
+    cx, cy: cy - 20, r: 13,
+    fill: "var(--part-body)", stroke: col, "stroke-width": 2, "class": "body-outline",
+  }));
+  g.appendChild(el("line", {
+    x1: cx, y1: cy - 20, x2: cx, y2: cy - 31,
+    stroke: col, "stroke-width": 2.4, "stroke-linecap": "round",
+  }));
+  return { g, anchor: { x: cx, y: cy - 20 } };
+}
+
+function drawLead(p, col) {
+  const g = el("g");
+  const h = p.pins[0];
+  const x = hx(h), y = hy(h);
+  g.appendChild(el("circle", { cx: x, cy: y, r: 5.6, fill: col, "class": "body-outline" }));
+  g.appendChild(el("circle", { cx: x, cy: y, r: 2.2, fill: "var(--board)" }));
+  return { g, anchor: { x, y } };
+}
+
+const DRAWERS = { wire: drawWire, res: drawRes, cap: drawCap, ecap: drawEcap, dip8: drawDip8, pot: drawPot, lead: drawLead };
+
+/* 라벨 기본 자리 — 세로로 선 부품은 위가 아니라 옆에 붙여야 덜 겹친다 */
+function defaultLabelOffset(p) {
+  if (p.type === "dip8" || p.type === "pot") return { dx: 0, dy: -34 };
+  if (p.type === "lead") return { dx: 0, dy: -14 };
+  if (p.pins.length >= 2) {
+    const dx = hx(p.pins[1]) - hx(p.pins[0]);
+    const dy = hy(p.pins[1]) - hy(p.pins[0]);
+    if (Math.abs(dy) > Math.abs(dx)) return { dx: 28, dy: 4 };
+  }
+  return { dx: 0, dy: -15 };
+}
+
+function drawParts() {
+  const gParts  = el("g", { "class": "parts-layer" });
+  const gLabels = el("g", { "class": "labels-layer" });
+
+  for (const p of state.doc.parts) {
+    const col = colorHex(p.color);
+    const drawer = DRAWERS[p.type];
+    if (!drawer) continue;
+    const { g, anchor } = drawer(p, col);
+    g.setAttribute("class", "part-g" + (state.sel === p.id ? " sel" : ""));
+    g.setAttribute("data-id", p.id);
+    if (state.sel === p.id) g.setAttribute("opacity", "1");
+    gParts.appendChild(g);
+
+    if (state.showLabels && p.label) {
+      const lo = p.lo || defaultLabelOffset(p);
+      const lx = anchor.x + lo.dx, ly = anchor.y + lo.dy;
+      const lg = el("g", { "class": "lbl-g", "data-label": p.id });
+      // 라벨이 부품에서 멀면 가는 지시선
+      if (Math.hypot(lo.dx, lo.dy) > 40) {
+        lg.appendChild(el("line", {
+          x1: anchor.x, y1: anchor.y, x2: lx, y2: ly,
+          stroke: col, "stroke-width": .9, opacity: .45,
+        }));
+      }
+      lg.appendChild(txt(p.label, {
+        x: lx, y: ly, "class": "lbl", fill: col, "text-anchor": "middle",
+      }));
+      gLabels.appendChild(lg);
+    }
+  }
+  return { gParts, gLabels };
+}
+
+function drawHandles() {
+  const g = el("g", { "class": "handles" });
+  const p = state.sel && partById(state.sel);
+  if (!p) return g;
+  const pins = p.type === "dip8" ? [p.pins[0]] : p.type === "pot" ? [p.pins[0]] : p.pins;
+  pins.forEach((h, i) => {
+    g.appendChild(el("circle", {
+      cx: hx(h), cy: hy(h), r: 5.2,
+      "class": "handle", "data-pin": i, "data-owner": p.id,
+    }));
+  });
+  return g;
+}
+
+/* 기판·구멍·클릭영역은 2,500개 넘는 노드라 매번 다시 만들지 않는다.
+   레일 이름이 바뀔 때만 기판을 새로 그리고, 나머지는 재사용한다. */
+const L = {};
+let railsKey = "";
+
+function initLayers() {
+  svg.setAttribute("viewBox", `0 0 ${BOARD_W} ${BOARD_H}`);
+  L.substrate = el("g");
+  L.holes     = drawHoles();      // 절대 안 바뀜
+  L.hl        = el("g", { "class": "nethl", "pointer-events": "none" });
+  L.hits      = drawHitLayer();   // 절대 안 바뀜
+  L.parts     = el("g");
+  L.labels    = el("g");
+  L.handles   = el("g");
+  [L.substrate, L.holes, L.hl, L.hits, L.parts, L.labels, L.handles]
+    .forEach(g => svg.appendChild(g));
+}
+
+const swap = (slot, node) => { L[slot].replaceWith(node); L[slot] = node; };
+
+/** 보드만 다시 그린다 — 드래그 중에는 이것만 호출 */
+function renderCanvas() {
+  const { find } = buildNets();
+
+  svg.setAttribute("width",  Math.round(BOARD_W * state.zoom));
+  svg.setAttribute("height", Math.round(BOARD_H * state.zoom));
+
+  const rk = JSON.stringify(state.doc.rails);
+  if (rk !== railsKey) { railsKey = rk; swap("substrate", drawSubstrate()); }
+
+  swap("hl", drawNetHighlight(find));
+
+  const { gParts, gLabels } = drawParts();
+  if (state.placing) {
+    gParts.setAttribute("pointer-events", "none");
+    gLabels.setAttribute("pointer-events", "none");
+  }
+  swap("parts", gParts);
+  swap("labels", gLabels);
+  swap("handles", drawHandles());
+
+  stage.classList.toggle("placing", !!state.placing);
+  return find;
+}
+
+function render() {
+  const find = renderCanvas();
+
+  renderHint();
+  renderInspector(find);
+  renderNetInfo(find);
+  renderBom();
+  renderRailFields();
+  renderIO();
+
+  document.getElementById("btn-undo").disabled = !state.undo.length;
+  document.getElementById("btn-redo").disabled = !state.redo.length;
+  document.getElementById("brand-sub").textContent = `830핀 · 60열 · 부품 ${state.doc.parts.length}`;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   8. 패널 렌더링
+   ══════════════════════════════════════════════════════════════ */
+
+const hintEl = document.getElementById("hint");
+
+function renderHint() {
+  hintEl.className = "hint";
+  if (state.placing) {
+    const t = PART_TYPES[state.placing.type];
+    const need = t.pins === 8 || t.pins === 3 ? 1 : t.pins;
+    const n = state.placing.buf.length;
+    hintEl.className = "hint active";
+    hintEl.innerHTML =
+      `<span class="step">${n + 1}/${need}</span>` +
+      `<span><b>${t.nm}</b> — ${n === 0
+        ? (need === 1 ? "놓을 구멍을 클릭하세요." : "첫 번째 구멍을 클릭하세요.")
+        : "두 번째 구멍을 클릭하세요."} <kbd>Esc</kbd> 로 취소</span>`;
+    return;
+  }
+  if (!state.dirty) {
+    hintEl.className = "hint draft";
+    hintEl.innerHTML = "<span><b>이 배치는 올려주신 사진에서 옮긴 초안입니다.</b> 핀 연결과 값이 원본과 맞는지 확인하고 고쳐 주세요 — 부품을 끌면 옮겨지고, 라벨도 따로 끌어서 겹침을 풀 수 있습니다.</span>";
+    return;
+  }
+  hintEl.innerHTML = "<span>부품을 클릭해 값을 고치고, 끌어서 옮기세요. 구멍을 클릭하면 같은 줄로 이어진 곳이 모두 표시됩니다.</span>";
+}
+
+/* 한 번만 만들고 값만 맞춰 준다 — 입력 중 포커스가 날아가지 않도록 */
+const railInputs = {};
+function renderRailFields() {
+  const box = document.getElementById("rail-fields");
+  if (!Object.keys(railInputs).length) {
+    const names = { TP: "위 레일 ①", TN: "위 레일 ②", BP: "아래 레일 ①", BN: "아래 레일 ②" };
+    RAIL_IDS.forEach(r => {
+      const l = document.createElement("label");
+      l.className = "field";
+      const s = document.createElement("span");
+      s.textContent = names[r];
+      const i = document.createElement("input");
+      i.type = "text";
+      i.value = state.doc.rails[r];
+      i.addEventListener("input",  () => { state.doc.rails[r] = i.value || r; renderCanvas(); });
+      i.addEventListener("change", () => commit(() => { state.doc.rails[r] = i.value || r; }));
+      railInputs[r] = i;
+      l.append(s, i);
+      box.appendChild(l);
+    });
+    return;
+  }
+  RAIL_IDS.forEach(r => {
+    if (document.activeElement !== railInputs[r]) railInputs[r].value = state.doc.rails[r];
+  });
+}
+
+function renderInspector(find) {
+  const box = document.getElementById("inspector");
+  box.textContent = "";
+  const p = state.sel && partById(state.sel);
+
+  if (!p) {
+    const d = document.createElement("div");
+    d.className = "empty";
+    d.innerHTML = "부품을 클릭하면 여기서<br>값·색·위치를 고칠 수 있습니다.";
+    box.appendChild(d);
+    return;
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = "rows";
+
+  // 이름 / 값
+  const lf = document.createElement("label");
+  lf.className = "field";
+  lf.innerHTML = "<span>이름 · 값</span>";
+  const inp = document.createElement("input");
+  inp.type = "text";
+  inp.value = p.label;
+  inp.placeholder = "예: 4.7kΩ";
+  inp.addEventListener("input", () => { p.label = inp.value; renderCanvas(); save(); });
+  inp.addEventListener("change", () => commit(() => { p.label = inp.value; }));
+  lf.appendChild(inp);
+  wrap.appendChild(lf);
+
+  // 종류 + 핀
+  const dl = document.createElement("dl");
+  dl.style.margin = "0";
+  const add = (k, v) => {
+    const row = document.createElement("div");
+    row.className = "kv";
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    row.append(dt, dd);
+    dl.appendChild(row);
+  };
+  add("종류", PART_TYPES[p.type].nm);
+  const shownPins = p.type === "dip8" ? dipPins(p) : p.type === "pot"
+    ? [0, 1, 2].map(i => { const o = parseHole(p.pins[0]); return mkHole(o.row, o.col + i); })
+    : p.pins;
+  add("구멍", shownPins.join(p.type === "dip8" ? " " : " ↔ "));
+  const nets = [...new Set(shownPins.map(h => find(baseNet(h))))];
+  add("노드", nets.length + "개");
+  if (p.type === "ecap") add("극성", "첫 번째 구멍 = +");
+  const r = ohmsOf(p.label);
+  if (p.type === "res" && r) add("저항", r >= 1e6 ? (r / 1e6) + " MΩ" : r >= 1e3 ? (r / 1e3) + " kΩ" : r + " Ω");
+  wrap.appendChild(dl);
+
+  // 색
+  const cf = document.createElement("div");
+  cf.className = "sec";
+  cf.innerHTML = "<h2>색</h2>";
+  const sws = document.createElement("div");
+  sws.className = "swatches";
+  Object.entries(WIRE_COLORS).forEach(([k, v]) => {
+    const b = document.createElement("button");
+    b.className = "sw";
+    b.style.background = v.hex;
+    b.title = v.nm;
+    b.setAttribute("aria-pressed", String(p.color === k));
+    b.setAttribute("aria-label", v.nm);
+    b.addEventListener("click", () => commit(() => { p.color = k; }));
+    sws.appendChild(b);
+  });
+  cf.appendChild(sws);
+  wrap.appendChild(cf);
+
+  // 동작
+  const acts = document.createElement("div");
+  acts.className = "bar-group";
+  acts.style.flexWrap = "wrap";
+
+  const bLbl = document.createElement("button");
+  bLbl.textContent = "라벨 제자리로";
+  bLbl.addEventListener("click", () => commit(() => { p.lo = null; }));
+  acts.appendChild(bLbl);
+
+  if (p.type === "ecap" || p.type === "wire" || p.type === "res" || p.type === "cap") {
+    const bSwap = document.createElement("button");
+    bSwap.textContent = "양끝 바꾸기";
+    bSwap.addEventListener("click", () => commit(() => { p.pins = [p.pins[1], p.pins[0]]; }));
+    acts.appendChild(bSwap);
+  }
+
+  const bDup = document.createElement("button");
+  bDup.textContent = "복제";
+  bDup.addEventListener("click", () => commit(() => {
+    const c = JSON.parse(JSON.stringify(p));
+    c.id = uid();
+    c.pins = c.pins.map(h => { const o = parseHole(h); return o ? mkHole(o.row, Math.min(COLS, o.col + 1)) : h; });
+    state.doc.parts.push(c);
+    state.sel = c.id;
+  }));
+  acts.appendChild(bDup);
+
+  const bDel = document.createElement("button");
+  bDel.textContent = "삭제";
+  bDel.addEventListener("click", () => deleteSelected());
+  acts.appendChild(bDel);
+
+  wrap.appendChild(acts);
+  box.appendChild(wrap);
+}
+
+function renderNetInfo(find) {
+  const box = document.getElementById("netinfo");
+  box.textContent = "";
+  const root = state.pinNet || state.hoverNet;
+  if (!root) {
+    const d = document.createElement("div");
+    d.className = "empty";
+    d.innerHTML = "구멍을 클릭하면 전기적으로<br>이어진 곳이 전부 켜집니다.";
+    box.appendChild(d);
+    return;
+  }
+  const holes = holesInNet(root, find);
+  const strips = [...new Set(holes.map(h => {
+    const o = parseHole(h);
+    if (ROW_BY_ID[o.row].kind === "rail") return state.doc.rails[o.row] + " 레일";
+    return ("ABCDE".includes(o.row) ? "위 " : "아래 ") + o.col + "열";
+  }))];
+
+  const dl = document.createElement("dl");
+  dl.style.margin = "0";
+  const row1 = document.createElement("div");
+  row1.className = "kv";
+  row1.innerHTML = `<dt>구멍</dt><dd>${holes.length}개</dd>`;
+  const row2 = document.createElement("div");
+  row2.className = "kv";
+  row2.innerHTML = `<dt>이어진 줄</dt><dd>${strips.length}개</dd>`;
+  dl.append(row1, row2);
+  box.appendChild(dl);
+
+  const p = document.createElement("p");
+  p.className = "note";
+  p.textContent = strips.slice(0, 14).join(" · ") + (strips.length > 14 ? " …" : "");
+  box.appendChild(p);
+
+  const b = document.createElement("button");
+  b.className = "ghost";
+  b.textContent = "강조 해제";
+  b.addEventListener("click", () => { state.pinNet = null; render(); });
+  box.appendChild(b);
+}
+
+function renderBom() {
+  const box = document.getElementById("bom");
+  box.textContent = "";
+  const groups = new Map();
+  for (const p of state.doc.parts) {
+    if (p.type === "wire" || p.type === "lead") continue;
+    const key = p.type + "|" + (p.label || "(이름 없음)") + "|" + p.color;
+    if (!groups.has(key)) groups.set(key, { n: 0, p });
+    groups.get(key).n++;
+  }
+  const wires = state.doc.parts.filter(p => p.type === "wire").length;
+
+  if (!groups.size && !wires) {
+    const d = document.createElement("div");
+    d.className = "empty";
+    d.textContent = "부품이 없습니다.";
+    box.appendChild(d);
+    return;
+  }
+
+  [...groups.entries()].forEach(([key, g]) => {
+    const row = document.createElement("label");
+    row.className = "bom-row" + (state.checked.has(key) ? " done" : "");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = state.checked.has(key);
+    cb.addEventListener("change", () => {
+      cb.checked ? state.checked.add(key) : state.checked.delete(key);
+      save(); renderBom();
+    });
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.style.background = colorHex(g.p.color);
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = g.p.label || PART_TYPES[g.p.type].nm;
+    const qty = document.createElement("span");
+    qty.className = "qty";
+    qty.textContent = "×" + g.n;
+    row.append(cb, dot, nm, qty);
+    box.appendChild(row);
+  });
+
+  if (wires) {
+    const row = document.createElement("div");
+    row.className = "bom-row";
+    row.innerHTML = `<span style="width:13px"></span><span class="dot" style="background:${colorHex("gray")}"></span>
+      <span class="nm">점퍼선</span><span class="qty">×${wires}</span>`;
+    box.appendChild(row);
+  }
+}
+
+function renderIO() {
+  const io = document.getElementById("io");
+  if (document.activeElement === io) return;
+  io.value = JSON.stringify(state.doc, null, 1);
+}
+
+/* ══════════════════════════════════════════════════════════════
+   9. 상호작용
+   ══════════════════════════════════════════════════════════════ */
+
+function svgPoint(evt) {
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return { x: 0, y: 0 };
+  const inv = ctm.inverse();
+  const pt = svg.createSVGPoint();
+  pt.x = evt.clientX; pt.y = evt.clientY;
+  const o = pt.matrixTransform(inv);
+  return { x: o.x, y: o.y };
+}
+
+/** 좌표 → 가장 가까운 구멍 */
+function nearestHole(x, y) {
+  const col = Math.min(COLS, Math.max(1, Math.round((x - PAD_L - PITCH / 2) / PITCH) + 1));
+  let best = null, bd = Infinity;
+  for (const r of ROWS) {
+    const d = Math.abs(holeY(r.id) - y);
+    if (d < bd) { bd = d; best = r.id; }
+  }
+  return mkHole(best, col);
+}
+
+function deleteSelected() {
+  if (!state.sel) return;
+  commit(() => {
+    state.doc.parts = state.doc.parts.filter(p => p.id !== state.sel);
+    state.sel = null;
+  });
+}
+
+/* ── 놓기 ────────────────────────────────────────────────── */
+function startPlacing(type) {
+  state.placing = (state.placing && state.placing.type === type) ? null : { type, buf: [] };
+  state.sel = null;
+  renderPaletteState();
+  render();
+}
+
+function placeAt(hole) {
+  const t = state.placing.type;
+  const need = (t === "dip8" || t === "pot" || t === "lead") ? 1 : 2;
+  state.placing.buf.push(hole);
+  if (state.placing.buf.length < need) { render(); return; }
+
+  const pins = state.placing.buf.slice();
+  // 2핀 부품이 같은 구멍에 겹치지 않도록
+  if (need === 2 && pins[0] === pins[1]) { state.placing.buf = []; render(); return; }
+
+  // DIP-8 은 열이 끝을 넘지 않게
+  if (t === "dip8") {
+    const o = parseHole(pins[0]);
+    if (o.col > COLS - 3) pins[0] = mkHole(o.row, COLS - 3);
+  }
+  if (t === "pot") {
+    const o = parseHole(pins[0]);
+    if (o.col > COLS - 2) pins[0] = mkHole(o.row, COLS - 2);
+  }
+
+  const defaults = { wire: "", res: "10kΩ", cap: "100nF", ecap: "10µF", dip8: "U?", pot: "VR 100kΩ", lead: "단자" };
+  const np = P(t, pins, defaults[t], t === "dip8" ? "black" : state.color);
+  commit(() => { state.doc.parts.push(np); state.sel = np.id; });
+  state.placing = null;
+  renderPaletteState();
+  render();
+}
+
+/* ── 포인터 ──────────────────────────────────────────────── */
+let drag = null;
+
+/* 포인터가 이미 놓인 뒤라면 capture 가 예외를 던진다. 그때도 선택·편집은
+   계속돼야 하므로 삼켜 준다. */
+function grabPointer(id) {
+  try { svg.setPointerCapture(id); } catch (err) { /* 캡처 없이 진행 */ }
+}
+
+svg.addEventListener("pointerdown", e => {
+  const t = e.target;
+  const holeEl = t.closest("[data-hole]");
+
+  // 놓는 중이면 구멍 클릭만 받는다
+  if (state.placing) {
+    if (holeEl) { e.preventDefault(); placeAt(holeEl.getAttribute("data-hole")); }
+    return;
+  }
+
+  // 핀 핸들 끌기
+  const handle = t.closest(".handle");
+  if (handle) {
+    e.preventDefault();
+    drag = { kind: "pin", id: handle.getAttribute("data-owner"), pin: +handle.getAttribute("data-pin"), before: snap(), moved: false };
+    grabPointer(e.pointerId);
+    return;
+  }
+
+  // 라벨 끌기
+  const lblEl = t.closest("[data-label]");
+  if (lblEl) {
+    e.preventDefault();
+    const id = lblEl.getAttribute("data-label");
+    const p = partById(id);
+    if (p) {
+      state.sel = id;
+      drag = { kind: "label", id, start: svgPoint(e), base: p.lo ? { ...p.lo } : defaultLabelOffset(p), before: snap(), moved: false };
+      grabPointer(e.pointerId);
+      render();
+    }
+    return;
+  }
+
+  // 부품 끌기
+  const partEl = t.closest("[data-id]");
+  if (partEl) {
+    e.preventDefault();
+    const id = partEl.getAttribute("data-id");
+    const p = partById(id);
+    if (p) {
+      state.sel = id;
+      state.pinNet = null;
+      drag = { kind: "part", id, start: svgPoint(e), basePins: p.pins.slice(), before: snap(), moved: false };
+      grabPointer(e.pointerId);
+      render();
+    }
+    return;
+  }
+
+  // 빈 구멍 클릭 → 노드 강조
+  if (holeEl) {
+    const h = holeEl.getAttribute("data-hole");
+    const { find } = buildNets();
+    const root = find(baseNet(h));
+    state.pinNet = (state.pinNet === root) ? null : root;
+    state.sel = null;
+    render();
+    return;
+  }
+
+  state.sel = null;
+  render();
+});
+
+svg.addEventListener("pointermove", e => {
+  /* 끌고 있지 않을 때 — 구멍 위에 올리면 같은 노드를 미리 보여 준다 */
+  if (!drag) {
+    if (state.placing || state.pinNet) return;
+    const holeEl = e.target.closest("[data-hole]");
+    const next = holeEl ? buildNets().find(baseNet(holeEl.getAttribute("data-hole"))) : null;
+    if (next !== state.hoverNet) {
+      state.hoverNet = next;
+      renderNetInfo(renderCanvas());
+    }
+    return;
+  }
+
+  const p = partById(drag.id);
+  if (!p) return;
+  const cur = svgPoint(e);
+
+  if (drag.kind === "label") {
+    p.lo = { dx: drag.base.dx + (cur.x - drag.start.x), dy: drag.base.dy + (cur.y - drag.start.y) };
+    drag.moved = true;
+    renderCanvas();
+    return;
+  }
+
+  if (drag.kind === "pin") {
+    const h = nearestHole(cur.x, cur.y);
+    if (p.pins[drag.pin] !== h) {
+      p.pins = p.pins.slice();
+      p.pins[drag.pin] = h;
+      drag.moved = true;
+      renderCanvas();
+    }
+    return;
+  }
+
+  if (drag.kind === "part") {
+    const origin = parseHole(drag.basePins[0]);
+    const dCol = Math.round((cur.x - drag.start.x) / PITCH);
+    // 행 간격이 일정하지 않으므로 픽셀이 아니라 행 인덱스로 옮긴다
+    const targetRow = parseHole(nearestHole(cur.x, holeY(origin.row) + (cur.y - drag.start.y))).row;
+    const dRow = ROW_IDS.indexOf(targetRow) - ROW_IDS.indexOf(origin.row);
+    if (dCol === 0 && dRow === 0 && !drag.moved) return;
+
+    const moved = drag.basePins.map(h => {
+      const o = parseHole(h);
+      const ri = Math.min(ROW_IDS.length - 1, Math.max(0, ROW_IDS.indexOf(o.row) + dRow));
+      const c  = Math.min(COLS, Math.max(1, o.col + dCol));
+      return mkHole(ROW_IDS[ri], c);
+    });
+    if (JSON.stringify(moved) !== JSON.stringify(p.pins)) {
+      p.pins = moved;
+      drag.moved = true;
+      renderCanvas();
+    }
+  }
+});
+
+function endDrag(e) {
+  if (!drag) return;
+  const before = drag.before;
+  const after = snap();
+  if (before !== after) {
+    state.undo.push(before);
+    if (state.undo.length > 80) state.undo.shift();
+    state.redo.length = 0;
+    state.dirty = true;
+    save();
+  }
+  drag = null;
+  render();
+}
+svg.addEventListener("pointerup", endDrag);
+svg.addEventListener("pointercancel", endDrag);
+svg.addEventListener("pointerleave", () => {
+  if (!drag && !state.pinNet && state.hoverNet) {
+    state.hoverNet = null;
+    renderNetInfo(renderCanvas());
+  }
+});
+
+/* ── 키보드 ──────────────────────────────────────────────── */
+document.addEventListener("keydown", e => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea" || tag === "select") {
+    if (e.key === "Escape") e.target.blur();
+    return;
+  }
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    e.preventDefault();
+    e.shiftKey ? doRedo() : doUndo();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); doRedo(); return; }
+
+  if (e.key === "Escape") {
+    if (state.placing) { state.placing = null; renderPaletteState(); }
+    else { state.sel = null; state.pinNet = null; }
+    render();
+    return;
+  }
+  if ((e.key === "Delete" || e.key === "Backspace") && state.sel) { e.preventDefault(); deleteSelected(); return; }
+
+  if (e.key.toLowerCase() === "r" && state.sel) {
+    const p = partById(state.sel);
+    if (p && p.pins.length === 2) { e.preventDefault(); commit(() => { p.pins = [p.pins[1], p.pins[0]]; }); }
+    return;
+  }
+
+  const nudge = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (nudge && state.sel) {
+    e.preventDefault();
+    const p = partById(state.sel);
+    if (!p) return;
+    commit(() => {
+      p.pins = p.pins.map(h => {
+        const o = parseHole(h);
+        const ri = Math.min(ROW_IDS.length - 1, Math.max(0, ROW_IDS.indexOf(o.row) + nudge[1]));
+        const c  = Math.min(COLS, Math.max(1, o.col + nudge[0]));
+        return mkHole(ROW_IDS[ri], c);
+      });
+    });
+  }
+});
+
+function doUndo() {
+  if (!state.undo.length) return;
+  state.redo.push(snap());
+  restore(state.undo.pop());
+  state.sel = null;
+  save(); render();
+}
+function doRedo() {
+  if (!state.redo.length) return;
+  state.undo.push(snap());
+  restore(state.redo.pop());
+  state.sel = null;
+  save(); render();
+}
+
+/* ══════════════════════════════════════════════════════════════
+   10. 팔레트 · 툴바
+   ══════════════════════════════════════════════════════════════ */
+
+function partIcon(type) {
+  const s = el("svg", { width: 26, height: 16, viewBox: "0 0 26 16" });
+  const c = "var(--ink-2)";
+  const line = (x1, y1, x2, y2, w) => el("line", { x1, y1, x2, y2, stroke: c, "stroke-width": w || 1.6, "stroke-linecap": "round" });
+  if (type === "wire") {
+    s.appendChild(el("path", { d: "M 3 11 Q 13 1 23 11", fill: "none", stroke: c, "stroke-width": 1.8, "stroke-linecap": "round" }));
+    s.appendChild(el("circle", { cx: 3, cy: 11, r: 2, fill: c }));
+    s.appendChild(el("circle", { cx: 23, cy: 11, r: 2, fill: c }));
+  } else if (type === "res") {
+    s.appendChild(line(1, 8, 7, 8));
+    s.appendChild(line(19, 8, 25, 8));
+    s.appendChild(el("rect", { x: 7, y: 3.5, width: 12, height: 9, rx: 2.5, fill: "none", stroke: c, "stroke-width": 1.6 }));
+    [9.5, 12, 14.5].forEach(x => s.appendChild(el("line", { x1: x, y1: 4.8, x2: x, y2: 11.2, stroke: c, "stroke-width": 1.4 })));
+  } else if (type === "cap") {
+    s.appendChild(line(1, 8, 11, 8));
+    s.appendChild(line(15, 8, 25, 8));
+    s.appendChild(line(11, 2.5, 11, 13.5, 2));
+    s.appendChild(line(15, 2.5, 15, 13.5, 2));
+  } else if (type === "ecap") {
+    s.appendChild(line(1, 8, 10.5, 8));
+    s.appendChild(line(15.5, 8, 25, 8));
+    s.appendChild(line(10.5, 2.5, 10.5, 13.5, 2));
+    s.appendChild(el("path", { d: "M 17 2.5 Q 13.5 8 17 13.5", fill: "none", stroke: c, "stroke-width": 2, "stroke-linecap": "round" }));
+    s.appendChild(line(4, 4, 8, 4, 1.2));
+    s.appendChild(line(6, 2, 6, 6, 1.2));
+  } else if (type === "dip8") {
+    s.appendChild(el("rect", { x: 5, y: 2.5, width: 16, height: 11, rx: 1.6, fill: c }));
+    s.appendChild(el("path", { d: "M 5 5.5 a 2.5 2.5 0 0 0 0 5", fill: "var(--surface)" }));
+    [7.5, 12, 16.5].forEach(x => { s.appendChild(line(x, 0.5, x, 2.5, 1.4)); s.appendChild(line(x, 13.5, x, 15.5, 1.4)); });
+  } else if (type === "pot") {
+    s.appendChild(el("circle", { cx: 13, cy: 8, r: 5, fill: "none", stroke: c, "stroke-width": 1.6 }));
+    s.appendChild(line(13, 8, 13, 1.5, 1.6));
+    [8, 13, 18].forEach(x => s.appendChild(line(x, 13, x, 15.5, 1.4)));
+  } else {
+    s.appendChild(el("circle", { cx: 8, cy: 8, r: 4, fill: c }));
+    s.appendChild(line(12, 8, 25, 8, 1.4));
+  }
+  return s;
+}
+
+const paletteEl = document.getElementById("palette");
+TYPE_ORDER.forEach(type => {
+  const b = document.createElement("button");
+  b.className = "part";
+  b.type = "button";
+  b.setAttribute("data-type", type);
+  b.setAttribute("aria-pressed", "false");
+  b.appendChild(partIcon(type));
+  const nm = document.createElement("span");
+  nm.className = "nm";
+  nm.textContent = PART_TYPES[type].nm;
+  const pin = document.createElement("span");
+  pin.className = "pin";
+  pin.textContent = PART_TYPES[type].hint;
+  b.append(nm, pin);
+  b.addEventListener("click", () => startPlacing(type));
+  paletteEl.appendChild(b);
+});
+
+function renderPaletteState() {
+  [...paletteEl.children].forEach(b => {
+    b.setAttribute("aria-pressed", String(!!state.placing && state.placing.type === b.getAttribute("data-type")));
+  });
+}
+
+const swEl = document.getElementById("swatches");
+Object.entries(WIRE_COLORS).forEach(([k, v]) => {
+  const b = document.createElement("button");
+  b.className = "sw";
+  b.type = "button";
+  b.style.background = v.hex;
+  b.title = v.nm;
+  b.setAttribute("aria-label", v.nm);
+  b.setAttribute("aria-pressed", String(state.color === k));
+  b.addEventListener("click", () => {
+    state.color = k;
+    [...swEl.children].forEach((c, i) => c.setAttribute("aria-pressed", String(c === b)));
+  });
+  swEl.appendChild(b);
+});
+
+/* 겹친 라벨 밀어내기 — 실제로 그려진 글자 상자를 재서 서로 떼어 놓되,
+   자기 부품에서 너무 멀어지면 어느 부품 것인지 알 수 없으니 거리를 제한한다 */
+function tidyLabels() {
+  const MAX_PULL = 48;
+  const nodes = [];
+
+  svg.querySelectorAll(".lbl-g").forEach(g => {
+    const t = g.querySelector("text");
+    const p = partById(g.getAttribute("data-label"));
+    if (!t || !p) return;
+    let bb;
+    try { bb = t.getBBox(); } catch (err) { return; }
+    if (!bb.width) return;
+    const lo = p.lo || defaultLabelOffset(p);
+    const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+    nodes.push({
+      p, x: cx, y: cy,
+      ax: cx - lo.dx, ay: cy - lo.dy,          // 부품 쪽 기준점
+      w: bb.width + 5, h: bb.height + 3,
+    });
+  });
+  if (nodes.length < 2) return;
+
+  // IC 몸통은 불투명해서 글자가 얹히면 못 읽는다 — 움직이지 않는 장애물로 넣는다
+  svg.querySelectorAll(".part-g").forEach(g => {
+    const p = partById(g.getAttribute("data-id"));
+    if (!p || p.type !== "dip8") return;
+    let bb;
+    try { bb = g.getBBox(); } catch (err) { return; }
+    nodes.push({ fixed: true, x: bb.x + bb.width / 2, y: bb.y + bb.height / 2, w: bb.width + 6, h: bb.height + 6 });
+  });
+
+  for (let iter = 0; iter < 140; iter++) {
+    let hits = 0;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j];
+        if (a.fixed && b.fixed) continue;
+        const ox = (a.w + b.w) / 2 - Math.abs(a.x - b.x);
+        const oy = (a.h + b.h) / 2 - Math.abs(a.y - b.y);
+        if (ox <= 0 || oy <= 0) continue;
+        hits++;
+        // 덜 움직여도 되는 축으로 민다. 한쪽이 고정이면 나머지가 두 배로 비킨다.
+        const vert = oy <= ox;
+        const push = (vert ? oy : ox) / 2 + 0.4;
+        const dir = (vert ? a.y <= b.y : a.x <= b.x) ? -1 : 1;
+        const ax = vert ? "y" : "x";
+        if (a.fixed)      b[ax] -= dir * push * 2;
+        else if (b.fixed) a[ax] += dir * push * 2;
+        else { a[ax] += dir * push; b[ax] -= dir * push; }
+      }
+    }
+    for (const n of nodes) {
+      if (n.fixed) continue;
+      const dx = n.x - n.ax, dy = n.y - n.ay, d = Math.hypot(dx, dy);
+      if (d > MAX_PULL) { n.x = n.ax + dx / d * MAX_PULL; n.y = n.ay + dy / d * MAX_PULL; }
+    }
+    if (!hits) break;
+  }
+
+  commit(() => {
+    nodes.forEach(n => {
+      if (n.fixed) return;
+      n.p.lo = { dx: Math.round(n.x - n.ax), dy: Math.round(n.y - n.ay) };
+    });
+  });
+}
+
+document.getElementById("btn-tidy").addEventListener("click", tidyLabels);
+document.getElementById("btn-undo").addEventListener("click", doUndo);
+document.getElementById("btn-redo").addEventListener("click", doRedo);
+document.getElementById("btn-print").addEventListener("click", () => window.print());
+
+document.getElementById("btn-reset").addEventListener("click", () => {
+  if (!confirm("고친 내용을 버리고 처음 초안으로 되돌릴까요?")) return;
+  commit(() => { state.doc = seedDoc(); state.sel = null; });
+  state.dirty = false;
+  state.checked.clear();
+  save(); render();
+});
+
+const zoomEl = document.getElementById("zoom");
+zoomEl.addEventListener("input", e => {
+  state.zoom = +e.target.value / 100;
+  renderCanvas();
+});
+
+document.getElementById("btn-fit").addEventListener("click", () => {
+  const avail = stage.clientWidth - 40;              // 좌우 여백
+  const z = Math.max(0.55, Math.min(1.8, avail / BOARD_W));
+  state.zoom = Math.round(z * 20) / 20;              // 슬라이더 눈금(5%)에 맞춤
+  zoomEl.value = Math.round(state.zoom * 100);
+  renderCanvas();
+  stage.scrollLeft = 0;
+});
+
+document.getElementById("show-labels").addEventListener("change", e => {
+  state.showLabels = e.target.checked;
+  render();
+});
+
+document.getElementById("btn-copy").addEventListener("click", async () => {
+  const io = document.getElementById("io");
+  const btn = document.getElementById("btn-copy");
+  try {
+    await navigator.clipboard.writeText(io.value);
+    btn.textContent = "복사됨";
+  } catch (err) {
+    io.select();
+    btn.textContent = "선택됨 — Ctrl+C";
+  }
+  setTimeout(() => { btn.textContent = "복사"; }, 1600);
+});
+
+document.getElementById("btn-load").addEventListener("click", () => {
+  const io = document.getElementById("io");
+  let o;
+  try { o = JSON.parse(io.value); }
+  catch (err) { alert("JSON을 읽지 못했습니다. 복사한 내용이 온전한지 확인해 주세요."); return; }
+  if (!o || !Array.isArray(o.parts) || !o.rails) { alert("배치 데이터 형식이 아닙니다. rails 와 parts 가 있어야 합니다."); return; }
+  commit(() => {
+    state.doc = o;
+    state.sel = null;
+    UID = o.parts.reduce((mx, p) => Math.max(mx, +String(p.id).slice(1) || 0), 0);
+  });
+});
+
+/* ══════════════════════════════════════════════════════════════
+   11. 시작
+   ══════════════════════════════════════════════════════════════ */
+
+if (!load()) {
+  state.doc = seedDoc();
+  state.dirty = false;
+}
+initLayers();
+renderPaletteState();
+render();
+</script>

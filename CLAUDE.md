@@ -2,30 +2,12 @@
 
 Guidance for Claude Code and other AI assistants working in this repository.
 
-## Current state of this repository
-
-**This repository is empty.** As of 2026-08-04 it contains no commits on any
-branch, no source files, no build configuration, and no CI setup. This file is
-the first content added to it.
-
-Everything below marked _TBD_ is a placeholder, not a description of something
-that exists. Do not treat those sections as fact, and do not assume a language,
-framework, or toolchain has been chosen — none has.
-
-**If you are reading this and the repository now contains code:** this file is
-out of date. Analyze what is actually present and replace the _TBD_ sections
-with real, verified information. Delete this "Current state" section once it no
-longer applies.
-
 ## Repository
 
 - Remote: `nambu6322-gif/-` (the repository name is the single character `-`)
-- Default branch: not yet created — the first push establishes it
+- Contents: a single self-contained HTML tool, `breadboard-editor.html`.
 
 ## Git workflow
-
-These conventions are in effect now and apply regardless of what code lands
-later.
 
 - Work happens on feature branches, not directly on the default branch.
 - Automated/assistant branches use the `claude/<short-description>-<suffix>`
@@ -38,39 +20,69 @@ later.
 
 ## Project structure
 
-_TBD — no files exist yet._
+```
+breadboard-editor.html   전체 도구 (HTML + CSS + JS 한 파일)
+```
 
-When code is added, document here: the top-level directory layout, where entry
-points live, and where tests sit relative to the code they cover.
+There is no build step, no dependency manifest, and no framework. The file is
+opened directly in a browser, or published as an Artifact. It must stay
+self-contained: a strict CSP blocks every external host, so no CDN scripts, no
+webfont links, no remote images.
 
 ## Development workflow
 
-_TBD — no toolchain exists yet._
+Open it:
 
-When a toolchain is chosen, document the exact commands for:
+```
+xdg-open breadboard-editor.html      # 또는 브라우저로 파일을 직접 연다
+```
 
-- Installing dependencies
-- Running the project locally
-- Running the full test suite, and running a single test
-- Linting and formatting
-- Building/packaging for release
+There is no test runner. Changes are verified by driving the page with
+Playwright (installed globally at `/opt/node22/lib/node_modules/playwright`,
+Chromium at `/opt/pw-browsers`). A check should assert, at minimum: zero
+console/page errors, both colour schemes, and no horizontal overflow on
+`document.documentElement` at desktop and mobile widths.
 
-Record commands verbatim so they can be copy-pasted and run without guesswork.
+```js
+import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+```
+
+Two traps when scripting the page:
+
+- The board is wider than the viewport. Call `scrollIntoView` on a target
+  element before reading `getBoundingClientRect()`, or clicks land on a panel.
+- Synthetic `PointerEvent`s have no active pointer, so `setPointerCapture`
+  throws. Drive drags with `page.mouse` instead.
 
 ## Conventions
 
-_TBD — no code exists yet, so no conventions have been established._
-
-When patterns emerge, capture the non-obvious ones here: naming rules, error
-handling approach, logging, module boundaries, and anything a newcomer would
-otherwise get wrong. Skip anything a linter already enforces automatically.
+- **Korean is the UI language.** Labels, hints, and comments in the file are
+  Korean; keep new ones consistent.
+- **Board-relative vs app-relative colour.** The breadboard substrate stays
+  cream in *both* themes. Anything drawn on it (component bodies, label halos,
+  pin handles) must use `--part-body` / `--board` / `--net`, never `--surface`
+  or `--accent` — those are app-chrome tokens and invert with the theme, which
+  makes parts unreadable on the board.
+- **Themes are token-level.** Light lives on bare `:root`; dark redefines the
+  same tokens under both `@media (prefers-color-scheme: dark)` guarded with
+  `:root:not([data-theme="light"])` and `:root[data-theme="dark"]`. Never
+  declare a colour only inside a media or `[data-theme]` block.
+- **Wire colours are content, not chrome.** `WIRE_COLORS` encodes circuit
+  sections (red power, blue input, green mid, purple output) and stays fixed
+  across themes.
+- **Rendering is split for a reason.** `renderCanvas()` redraws only the
+  dynamic SVG layers; `render()` also rebuilds the side panels. Drag and hover
+  handlers must call `renderCanvas()` — a full `render()` per pointer event
+  rebuilds ~2,500 nodes and stutters.
+- **Holes and nets.** A hole id is `<row><col>` (`G22`, `TP1`, `BN60`).
+  `baseNet()` gives the strip/rail a hole belongs to; jumper wires — and only
+  jumper wires — union those nets in `buildNets()`.
+- **Mutations go through `commit()`** so undo/redo and autosave stay correct.
+  Writing to `state.doc` directly skips the history stack.
 
 ## Notes for AI assistants
 
-- Verify before asserting. This repository has no history to infer intent from,
-  so claims about "how things are done here" must come from files you have
-  actually read.
-- Keep this file accurate. When you add code, update the relevant section in the
-  same change rather than leaving it stale.
-- Prefer deleting a _TBD_ section over filling it with speculation. An absent
-  section is honest; an invented one is not.
+- Verify before asserting. Claims about "how things are done here" must come
+  from files you have actually read.
+- Keep this file accurate. When you change the code, update the relevant
+  section in the same change rather than leaving it stale.
