@@ -381,6 +381,33 @@ svg.board { display: block; touch-action: none; user-select: none; }
   padding: 8px;
 }
 
+/* 저장 슬롯 */
+.save-row { display: flex; gap: 6px; }
+.save-row input { flex: 1 1 auto; min-width: 0; }
+.save-row button { flex: 0 0 auto; white-space: nowrap; }
+.slots { display: flex; flex-direction: column; gap: 3px; }
+.slot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: var(--r-sm);
+  border: 1px solid var(--line-soft); font-size: 12.5px;
+}
+.slot:hover { background: var(--surface-2); }
+.slot .nm {
+  flex: 1 1 auto; min-width: 0; font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.slot.auto .nm { font-weight: 400; color: var(--ink-2); }
+.slot button { padding: 3px 7px; font-size: 11.5px; }
+
+/* 내보내기 */
+.exports { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.exports button { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.exports b { font-family: var(--f-mono); font-size: 10.5px; font-weight: 700; color: var(--ink-3); }
+.exports button:hover:not(:disabled) b { color: var(--ink-2); }
+.ex-msg { font-size: 12px; line-height: 1.5; padding: 7px 9px; border-radius: var(--r-sm); }
+.ex-msg.ok  { background: var(--accent-sf); color: var(--ink); }
+.ex-msg.err { background: var(--warn-sf); color: var(--warn); }
+
 kbd {
   font-family: var(--f-mono); font-size: 10.5px;
   background: var(--surface-2); border: 1px solid var(--line);
@@ -444,7 +471,6 @@ kbd {
     </div>
 
     <div class="bar-group">
-      <button id="btn-print">인쇄 / PDF</button>
       <button id="btn-reset" class="ghost">초안으로</button>
     </div>
   </header>
@@ -504,13 +530,35 @@ kbd {
       </div>
 
       <div class="sec io-wrap">
-        <h2>저장 / 불러오기</h2>
+        <h2>내 회로 저장</h2>
+        <div class="save-row">
+          <input type="text" id="slot-name" placeholder="이름 (예: 볼륨 수정본)" maxlength="60">
+          <button id="btn-slot-save" class="primary">저장</button>
+        </div>
+        <div class="slots" id="slots"></div>
+      </div>
+
+      <div class="sec io-wrap">
+        <h2>파일로 내보내기</h2>
+        <div class="exports">
+          <button id="btn-ex-json">회로 파일 <b>.json</b></button>
+          <button id="btn-ex-png">이미지 <b>.png</b></button>
+          <button id="btn-ex-svg">벡터 <b>.svg</b></button>
+          <button id="btn-print">인쇄 · PDF</button>
+        </div>
+        <p class="note" id="ex-status">
+          <b>.json</b> 은 나중에 다시 불러와 편집할 수 있는 회로 파일입니다 — 이걸 받아 두는 게 가장 확실한 백업입니다.
+          PDF 는 브라우저 인쇄창에서 “PDF로 저장”을 고르세요.
+        </p>
+      </div>
+
+      <div class="sec io-wrap">
+        <h2>직접 복사 · 붙여넣기</h2>
         <textarea class="io-box" id="io" spellcheck="false" aria-label="배치 데이터 JSON"></textarea>
         <div class="bar-group">
           <button id="btn-copy">복사</button>
           <button id="btn-load">붙여넣은 것 불러오기</button>
         </div>
-        <p class="note">브라우저에 자동 저장됩니다. 다른 기기로 옮기려면 위 내용을 복사해 두세요.</p>
       </div>
     </aside>
 
@@ -733,28 +781,92 @@ function commit(fn) {
   render();
 }
 
+/* 저장 형식과 키는 절대 바꾸지 않는다 — 이미 저장된 회로가 그대로 열려야 한다.
+   덮어쓰기 직전 값은 .bak 에 한 세대 남겨, 저장이 깨져도 되살릴 수 있게 한다. */
+const BAK_KEY  = STORE_KEY + ".bak";
+const SLOT_KEY = STORE_KEY + ".slots";
+
+const isValidDoc = d => !!d && Array.isArray(d.parts) && !!d.rails;
+
+let saveBroken = false;
+
+/* 자동저장이 조용히 멈추는 것이 가장 위험하다. 공간이 모자라면 곁가지(백업·
+   자동 스냅샷)부터 버려서 본 저장본을 지키고, 그래도 안 되면 눈에 띄게 알린다. */
 function save() {
+  const next = JSON.stringify({
+    doc: state.doc,
+    checked: [...state.checked],
+    dirty: state.dirty,
+  });
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({
-      doc: state.doc,
-      checked: [...state.checked],
-      dirty: state.dirty,
-    }));
-  } catch (e) { /* 저장이 막혀 있어도 편집은 계속 */ }
+    const prev = localStorage.getItem(STORE_KEY);
+    if (prev && prev !== next) localStorage.setItem(BAK_KEY, prev);
+    localStorage.setItem(STORE_KEY, next);
+    if (saveBroken) { saveBroken = false; renderHint(); }
+    return;
+  } catch (e) { /* 아래에서 자리를 비우고 다시 시도 */ }
+
+  try {
+    localStorage.removeItem(BAK_KEY);
+    const slots = readSlots();
+    for (const [k, v] of Object.entries(slots)) if (v && v.auto) delete slots[k];
+    writeSlots(slots);
+    localStorage.setItem(STORE_KEY, next);
+    if (saveBroken) { saveBroken = false; renderHint(); }
+  } catch (e2) {
+    if (!saveBroken) { saveBroken = true; renderHint(); }
+  }
+}
+
+function readSaved(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    return isValidDoc(o && o.doc) ? o : null;
+  } catch (e) { return null; }
+}
+
+function adoptDoc(doc) {
+  state.doc = doc;
+  UID = doc.parts.reduce((mx, p) => Math.max(mx, +String(p.id).slice(1) || 0), 0);
 }
 
 function load() {
+  // 본 저장본이 깨졌으면 직전 백업이라도 살린다
+  const o = readSaved(STORE_KEY) || readSaved(BAK_KEY);
+  if (!o) return false;
+  adoptDoc(o.doc);
+  state.checked = new Set(o.checked || []);
+  state.dirty = !!o.dirty;
+  return true;
+}
+
+/* ── 이름 붙여 저장하기 ────────────────────────────────────── */
+function readSlots() {
   try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (!raw) return false;
-    const o = JSON.parse(raw);
-    if (!o || !o.doc || !Array.isArray(o.doc.parts)) return false;
-    state.doc = o.doc;
-    state.checked = new Set(o.checked || []);
-    state.dirty = !!o.dirty;
-    UID = state.doc.parts.reduce((mx, p) => Math.max(mx, +String(p.id).slice(1) || 0), 0);
-    return true;
-  } catch (e) { return false; }
+    const o = JSON.parse(localStorage.getItem(SLOT_KEY) || "{}");
+    return (o && typeof o === "object") ? o : {};
+  } catch (e) { return {}; }
+}
+function writeSlots(o) {
+  try { localStorage.setItem(SLOT_KEY, JSON.stringify(o)); return true; }
+  catch (e) { return false; }
+}
+function saveSlot(name) {
+  const slots = readSlots();
+  slots[name] = { doc: JSON.parse(snap()), savedAt: Date.now() };
+  return writeSlots(slots);
+}
+/** 되돌릴 수 없는 동작 직전에 자동으로 남기는 안전망 */
+function autoSnapshot(reason) {
+  const slots = readSlots();
+  const stamp = new Date().toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  slots[`자동 · ${reason} · ${stamp}`] = { doc: JSON.parse(snap()), savedAt: Date.now(), auto: true };
+  // 자동 스냅샷은 최근 5개만 남긴다 (수동 저장은 건드리지 않는다)
+  const autos = Object.entries(slots).filter(([, v]) => v.auto).sort((a, b) => a[1].savedAt - b[1].savedAt);
+  while (autos.length > 5) delete slots[autos.shift()[0]];
+  writeSlots(slots);
 }
 
 const partById = id => state.doc.parts.find(p => p.id === id) || null;
@@ -1223,6 +1335,7 @@ function render() {
   renderBom();
   renderRailFields();
   renderIO();
+  renderSlots();
 
   document.getElementById("btn-undo").disabled = !state.undo.length;
   document.getElementById("btn-redo").disabled = !state.redo.length;
@@ -1237,6 +1350,13 @@ const hintEl = document.getElementById("hint");
 
 function renderHint() {
   hintEl.className = "hint";
+
+  if (saveBroken) {
+    hintEl.className = "hint draft";
+    hintEl.innerHTML = "<span><b>⚠ 브라우저 자동 저장이 멈췄습니다 (저장 공간 부족).</b> 지금 바로 오른쪽 <b>파일로 내보내기 → 회로 파일 .json</b> 을 눌러 회로를 파일로 받아 두세요. 저장본 목록에서 오래된 항목을 지우면 자동 저장이 다시 켜집니다.</span>";
+    return;
+  }
+
   if (state.placing) {
     const t = PART_TYPES[state.placing.type];
     const need = t.pins === 8 || t.pins === 3 ? 1 : t.pins;
@@ -1490,6 +1610,69 @@ function renderIO() {
   if (document.activeElement === io) return;
   io.value = JSON.stringify(state.doc, null, 1);
 }
+
+function renderSlots() {
+  const box = document.getElementById("slots");
+  box.textContent = "";
+  const entries = Object.entries(readSlots()).sort((a, b) => b[1].savedAt - a[1].savedAt);
+
+  if (!entries.length) {
+    const d = document.createElement("div");
+    d.className = "empty";
+    d.innerHTML = "이름을 적고 저장하면<br>여러 버전을 오갈 수 있습니다.";
+    box.appendChild(d);
+    return;
+  }
+
+  for (const [name, rec] of entries) {
+    const row = document.createElement("div");
+    row.className = "slot" + (rec.auto ? " auto" : "");
+
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = name;
+    nm.title = name + " · " + new Date(rec.savedAt).toLocaleString("ko-KR");
+
+    const open = document.createElement("button");
+    open.textContent = "불러오기";
+    open.addEventListener("click", () => {
+      if (!isValidDoc(rec.doc)) { exMsg("err", "이 저장본을 읽지 못했습니다."); return; }
+      autoSnapshot("불러오기 전");
+      commit(() => { adoptDoc(JSON.parse(JSON.stringify(rec.doc))); state.sel = null; });
+      exMsg("ok", `“${name}” 을 불러왔습니다. 직전 회로도 목록에 남겨 두었습니다.`);
+    });
+
+    const del = document.createElement("button");
+    del.className = "ghost";
+    del.textContent = "삭제";
+    del.setAttribute("aria-label", name + " 삭제");
+    del.addEventListener("click", () => {
+      if (!confirm(`저장본 “${name}” 을 지울까요? 되돌릴 수 없습니다.`)) return;
+      const slots = readSlots();
+      delete slots[name];
+      writeSlots(slots);
+      renderSlots();
+    });
+
+    row.append(nm, open, del);
+    box.appendChild(row);
+  }
+}
+
+const slotNameEl = document.getElementById("slot-name");
+
+function doSaveSlot() {
+  const name = slotNameEl.value.trim();
+  if (!name) { slotNameEl.focus(); exMsg("err", "저장할 이름을 적어 주세요."); return; }
+  if (readSlots()[name] && !confirm(`“${name}” 이 이미 있습니다. 덮어쓸까요?`)) return;
+  if (!saveSlot(name)) { exMsg("err", "브라우저 저장 공간이 가득 찼습니다. 오래된 저장본을 지우고 다시 시도해 주세요."); return; }
+  slotNameEl.value = "";
+  renderSlots();
+  exMsg("ok", `“${name}” 으로 저장했습니다. 기기를 옮기거나 브라우저 기록을 지울 예정이라면 <b>회로 파일 .json</b> 도 함께 받아 두세요.`);
+}
+
+document.getElementById("btn-slot-save").addEventListener("click", doSaveSlot);
+slotNameEl.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSaveSlot(); } });
 
 /* ══════════════════════════════════════════════════════════════
    9. 상호작용
@@ -1775,7 +1958,200 @@ function doRedo() {
 }
 
 /* ══════════════════════════════════════════════════════════════
-   10. 팔레트 · 툴바
+   10. 내보내기 — SVG / PNG / 회로 파일
+   ══════════════════════════════════════════════════════════════ */
+
+/* 화면의 보드는 색을 CSS 변수(--board, --part-body …)로 받는다. 파일로 떼어내면
+   그 변수가 따라가지 않아 전부 검게 나오므로, 계산된 실제 색을 속성으로 박아
+   넣어야 한다. 클래스로만 준 글꼴·후광도 마찬가지다. */
+const EXPORT_PROPS = ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity",
+  "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "opacity"];
+const EXPORT_TEXT_PROPS = ["font-family", "font-size", "font-weight", "font-style",
+  "text-anchor", "paint-order", "letter-spacing"];
+const EXPORT_DEFAULTS = {
+  "fill-opacity": "1", "stroke-opacity": "1", "opacity": "1",
+  "stroke-linecap": "butt", "stroke-linejoin": "miter", "stroke-dasharray": "none",
+  "font-style": "normal", "letter-spacing": "normal", "paint-order": "normal",
+};
+
+/** 편집 화면의 SVG → 어디서나 똑같이 보이는 독립 SVG 문자열 */
+function serializeBoard() {
+  const src = [svg, ...svg.querySelectorAll("*")];
+  src.forEach((n, i) => n.setAttribute("data-ex", i));
+
+  let out;
+  try {
+    out = svg.cloneNode(true);
+    // 편집용 레이어(클릭 영역·핸들·강조)는 그림에 들어가면 안 된다
+    out.querySelectorAll(".hits, .handles, .nethl, title").forEach(n => n.remove());
+
+    const walk = node => {
+      const idx = node.getAttribute("data-ex");
+      if (idx !== null) {
+        const cs = getComputedStyle(src[+idx]);
+        const props = node.tagName === "text"
+          ? EXPORT_PROPS.concat(EXPORT_TEXT_PROPS) : EXPORT_PROPS;
+        for (const p of props) {
+          const v = cs.getPropertyValue(p);
+          if (!v || EXPORT_DEFAULTS[p] === v) continue;
+          node.setAttribute(p, v);
+        }
+        node.removeAttribute("data-ex");
+        node.removeAttribute("class");
+      }
+      for (const c of [...node.children]) walk(c);
+    };
+    walk(out);
+  } finally {
+    src.forEach(n => n.removeAttribute("data-ex"));
+  }
+
+  out.setAttribute("xmlns", NS);
+  out.setAttribute("width", BOARD_W);
+  out.setAttribute("height", BOARD_H);
+  out.setAttribute("viewBox", `0 0 ${BOARD_W} ${BOARD_H}`);
+
+  // 바탕이 비어 있으면 어두운 뷰어에서 글자가 사라진다. 보드는 두 테마 모두
+  // 크림색이므로 밝은 바탕에 고정해 내보낸다.
+  const bg = el("rect", { x: 0, y: 0, width: BOARD_W, height: BOARD_H, fill: "#FFFFFF" });
+  out.insertBefore(bg, out.firstChild);
+
+  return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(out);
+}
+
+async function boardToPngBlob(scale) {
+  const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(serializeBoard());
+  const img = new Image();
+  await new Promise((res, rej) => {
+    img.onload = res;
+    img.onerror = () => rej(new Error("그림을 이미지로 바꾸지 못했습니다."));
+    img.src = url;
+  });
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(BOARD_W * scale);
+  cv.height = Math.round(BOARD_H * scale);
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  const blob = await new Promise(res => cv.toBlob(res, "image/png"));
+  if (!blob) throw new Error("이미지를 만들지 못했습니다.");
+  return blob;
+}
+
+/* 아티팩트 뷰어가 허락할 때만 파일 저장이 된다. 없으면 감추지 말고
+   복사하기로 안내한다 — 사용자가 회로를 잃지 않는 게 우선이다. */
+let dlNamespace;
+async function getDownloads() {
+  if (dlNamespace === undefined) {
+    try {
+      dlNamespace = (typeof claude !== "undefined" && claude.use)
+        ? (await claude.use("downloads")) || null : null;
+    } catch (e) { dlNamespace = null; }
+  }
+  return dlNamespace;
+}
+
+const exStatus = document.getElementById("ex-status");
+const EX_DEFAULT_HTML = exStatus.innerHTML;
+
+function exMsg(kind, html) {
+  exStatus.className = kind ? "ex-msg " + kind : "note";
+  exStatus.innerHTML = html;
+  if (!kind) return;
+  clearTimeout(exMsg.t);
+  exMsg.t = setTimeout(() => {
+    exStatus.className = "note";
+    exStatus.innerHTML = EX_DEFAULT_HTML;
+  }, 7000);
+}
+
+const stamp = () => {
+  const d = new Date();
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+};
+
+/** 파일 저장을 제안한다. 반환: "saved" | "declined" | 실패 사유 코드 */
+async function offerFile(filename, data) {
+  const dl = await getDownloads();
+  if (!dl) return "unavailable";
+  try {
+    await dl.save({ filename, data });
+    return "saved";
+  } catch (err) {
+    const code = (err && err.code) || "unavailable";
+    return code;
+  }
+}
+
+/** 저장이 안 될 때의 마지막 수단 — 텍스트는 클립보드로라도 건네준다 */
+async function fallbackToClipboard(text, what) {
+  const io = document.getElementById("io");
+  io.value = text;
+  try {
+    await navigator.clipboard.writeText(text);
+    exMsg("ok", `이 화면에서는 파일 저장이 막혀 있어 <b>${what}</b> 내용을 클립보드에 복사했습니다. 편집기 밖에 붙여넣어 보관하세요.`);
+  } catch (e) {
+    io.focus(); io.select();
+    exMsg("err", `이 화면에서는 파일 저장이 막혀 있습니다. 아래 칸에 <b>${what}</b> 내용을 넣어 두었으니 <kbd>Ctrl</kbd>+<kbd>C</kbd> 로 복사해 보관하세요.`);
+  }
+}
+
+function reportFailure(code, what) {
+  if (code === "declined") { exMsg(null, EX_DEFAULT_HTML); return true; }   // 사용자가 취소함
+  if (code === "rate_limited") { exMsg("err", "저장 확인창이 이미 열려 있습니다. 잠시 뒤 다시 눌러 주세요."); return true; }
+  if (code === "too_large") { exMsg("err", `${what} 파일이 너무 큽니다. 확대 배율을 낮춰 다시 시도해 보세요.`); return true; }
+  return false;   // 호출한 쪽이 대체 경로를 쓴다
+}
+
+async function withBusy(btn, fn) {
+  const label = btn.innerHTML;
+  btn.disabled = true;
+  btn.textContent = "저장 중…";
+  try { await fn(); }
+  catch (err) { exMsg("err", (err && err.message) || "저장하지 못했습니다."); }
+  finally { btn.disabled = false; btn.innerHTML = label; }
+}
+
+document.getElementById("btn-ex-json").addEventListener("click", e =>
+  withBusy(e.currentTarget, async () => {
+    const text = JSON.stringify(state.doc, null, 1);
+    const code = await offerFile(`빵판배치-${stamp()}.json`, text);
+    if (code === "saved") { exMsg("ok", "회로 파일을 저장했습니다. 이 파일을 아래 칸에 붙여넣으면 언제든 다시 불러올 수 있습니다."); return; }
+    if (reportFailure(code, "회로")) return;
+    await fallbackToClipboard(text, "회로 파일");
+  }));
+
+document.getElementById("btn-ex-png").addEventListener("click", e =>
+  withBusy(e.currentTarget, async () => {
+    const blob = await boardToPngBlob(2);          // 인쇄해도 깨지지 않게 2배
+    const code = await offerFile(`빵판배치-${stamp()}.png`, blob);
+    if (code === "saved") { exMsg("ok", "이미지를 저장했습니다."); return; }
+    if (reportFailure(code, "이미지")) return;
+    exMsg("err", "이 화면에서는 파일 저장이 막혀 있습니다. <b>인쇄 · PDF</b> 를 눌러 종이나 PDF 로 뽑아 주세요.");
+  }));
+
+document.getElementById("btn-ex-svg").addEventListener("click", e =>
+  withBusy(e.currentTarget, async () => {
+    const text = serializeBoard();
+    const code = await offerFile(`빵판배치-${stamp()}.svg`, text);
+    if (code === "saved") { exMsg("ok", "벡터 파일을 저장했습니다. 확대해도 깨지지 않습니다."); return; }
+    if (code === "extension_not_enabled") {
+      exMsg("err", "이 화면에서는 <b>.svg</b> 저장이 허용돼 있지 않습니다. <b>이미지 .png</b> 로 저장하시면 됩니다.");
+      return;
+    }
+    if (reportFailure(code, "벡터")) return;
+    await fallbackToClipboard(text, "SVG");
+  }));
+
+document.getElementById("btn-print").addEventListener("click", () => {
+  exMsg(null, EX_DEFAULT_HTML);
+  window.print();
+});
+
+/* ══════════════════════════════════════════════════════════════
+   11. 팔레트 · 툴바
    ══════════════════════════════════════════════════════════════ */
 
 function partIcon(type) {
@@ -1930,10 +2306,9 @@ function tidyLabels() {
 document.getElementById("btn-tidy").addEventListener("click", tidyLabels);
 document.getElementById("btn-undo").addEventListener("click", doUndo);
 document.getElementById("btn-redo").addEventListener("click", doRedo);
-document.getElementById("btn-print").addEventListener("click", () => window.print());
-
 document.getElementById("btn-reset").addEventListener("click", () => {
-  if (!confirm("고친 내용을 버리고 처음 초안으로 되돌릴까요?")) return;
+  if (!confirm("지금까지 고친 회로를 버리고 처음 초안으로 되돌립니다.\n\n되돌리기 전 상태는 '내 회로 저장' 목록에 자동으로 남겨 둡니다. 계속할까요?")) return;
+  autoSnapshot("초안으로 되돌리기 전");
   commit(() => { state.doc = seedDoc(); state.sel = null; });
   state.dirty = false;
   state.checked.clear();
@@ -1978,16 +2353,16 @@ document.getElementById("btn-load").addEventListener("click", () => {
   let o;
   try { o = JSON.parse(io.value); }
   catch (err) { alert("JSON을 읽지 못했습니다. 복사한 내용이 온전한지 확인해 주세요."); return; }
-  if (!o || !Array.isArray(o.parts) || !o.rails) { alert("배치 데이터 형식이 아닙니다. rails 와 parts 가 있어야 합니다."); return; }
-  commit(() => {
-    state.doc = o;
-    state.sel = null;
-    UID = o.parts.reduce((mx, p) => Math.max(mx, +String(p.id).slice(1) || 0), 0);
-  });
+  // 회로 파일이든, 브라우저 저장본 통째로든 둘 다 받아 준다
+  const doc = isValidDoc(o) ? o : (o && isValidDoc(o.doc) ? o.doc : null);
+  if (!doc) { alert("배치 데이터가 아닙니다. rails 와 parts 가 들어 있어야 합니다."); return; }
+  autoSnapshot("불러오기 전");
+  commit(() => { adoptDoc(doc); state.sel = null; });
+  exMsg("ok", "회로를 불러왔습니다. 직전 회로는 '내 회로 저장' 목록에 남겨 두었습니다.");
 });
 
 /* ══════════════════════════════════════════════════════════════
-   11. 시작
+   12. 시작
    ══════════════════════════════════════════════════════════════ */
 
 if (!load()) {

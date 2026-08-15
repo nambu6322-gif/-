@@ -79,6 +79,34 @@ Two traps when scripting the page:
   jumper wires — union those nets in `buildNets()`.
 - **Mutations go through `commit()`** so undo/redo and autosave stay correct.
   Writing to `state.doc` directly skips the history stack.
+- **`STORE_KEY` is live user data.** Circuits people have drawn live in
+  `localStorage` under `breadboard-editor/v1`, on the published artifact's
+  origin. Never rename that key, and only extend the stored shape
+  (`{doc, checked, dirty}`) additively — `load()` must keep opening documents
+  written by every earlier version. `.bak` holds one prior generation and
+  `.slots` holds named saves; when quota runs out, `save()` sheds those two
+  before it gives up on the main record, and surfaces a banner rather than
+  failing silently.
+- **Export must inline computed style.** The on-screen board takes its colours
+  from CSS custom properties and its type from classes, neither of which
+  survives being lifted out of the document. `serializeBoard()` walks the
+  clone, writes resolved values as presentation attributes, drops the editing
+  layers, and paints an explicit white ground. Skipping that step is what
+  makes an exported diagram come out solid black.
+
+## Artifact runtime
+
+The page is published with the `downloads` capability
+(`capabilities: {downloads: true}`) and reaches it through
+`await claude.use("downloads")`, which resolves `null` when the viewer cannot
+grant it — every save path needs a fallback rather than a hidden button.
+
+- Base extension allowlist: `gif png jpg jpeg webp mp4 webm txt json md`.
+- Extended, may be disabled per view: `docx pptx epub csv ttf html svg` —
+  `.svg` can fail with `extension_not_enabled`, so offer `.png` instead.
+- **`.pdf` is on neither list.** PDF only happens through `window.print()`.
+- Never offer a file through `<a download>` or a script-driven save; the
+  viewer sandbox makes those inert.
 
 ## Notes for AI assistants
 
