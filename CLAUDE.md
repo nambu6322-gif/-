@@ -7,6 +7,11 @@ Guidance for Claude Code and other AI assistants working in this repository.
 - Remote: `nambu6322-gif/-` (the repository name is the single character `-`)
 - Contents: a single self-contained HTML tool, `breadboard-editor.html`.
 
+Do **not** rename `breadboard-editor.html`. The published Artifact is keyed by
+that file path — a different path claims a new Artifact URL, and the circuits
+users have drawn live in `localStorage` on the old URL's origin, where a
+renamed deploy could no longer reach them.
+
 ## Git workflow
 
 - Work happens on feature branches, not directly on the default branch.
@@ -22,12 +27,22 @@ Guidance for Claude Code and other AI assistants working in this repository.
 
 ```
 breadboard-editor.html   전체 도구 (HTML + CSS + JS 한 파일)
+vercel.json              정적 배포 설정 (루트를 편집기로 넘긴다)
+README.md                열어 보기 · 배포 안내
 ```
 
 There is no build step, no dependency manifest, and no framework. The file is
-opened directly in a browser, or published as an Artifact. It must stay
-self-contained: a strict CSP blocks every external host, so no CDN scripts, no
-webfont links, no remote images.
+opened directly in a browser, published as an Artifact, or served as a static
+file by any host. It must stay self-contained: a strict CSP blocks every
+external host, so no CDN scripts, no webfont links, no remote images.
+
+The page runs in two worlds and must keep working in both. Inside the Artifact
+viewer, `window.claude` exists and saving goes through the `downloads`
+capability. Served as an ordinary site, there is no `window.claude` and saving
+goes through a blob URL and `<a download>`. `offerFile()` picks between them —
+crucially, it never falls back to `<a download>` when `claude.use` exists,
+because the viewer sandbox makes such links inert and the page would report a
+save that never happened.
 
 ## Development workflow
 

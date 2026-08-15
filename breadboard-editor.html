@@ -2072,17 +2072,39 @@ const stamp = () => {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 };
 
+/* 아티팩트로 열렸는지, 그냥 웹사이트(또는 로컬 파일)로 열렸는지 구분한다.
+   샌드박스 안에서는 <a download> 가 먹히지 않으므로 시도하면 안 되고,
+   밖에서는 그게 제일 확실한 방법이다. */
+const inArtifactRuntime = () =>
+  typeof claude !== "undefined" && claude && typeof claude.use === "function";
+
+function browserDownload(filename, data) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type: "application/octet-stream" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 /** 파일 저장을 제안한다. 반환: "saved" | "declined" | 실패 사유 코드 */
 async function offerFile(filename, data) {
   const dl = await getDownloads();
-  if (!dl) return "unavailable";
-  try {
-    await dl.save({ filename, data });
-    return "saved";
-  } catch (err) {
-    const code = (err && err.code) || "unavailable";
-    return code;
+  if (dl) {
+    try {
+      await dl.save({ filename, data });
+      return "saved";
+    } catch (err) {
+      return (err && err.code) || "unavailable";
+    }
   }
+  if (inArtifactRuntime()) return "unavailable";   // 샌드박스 — 링크 방식은 무용지물
+  try { browserDownload(filename, data); return "saved"; }
+  catch (e) { return "unavailable"; }
 }
 
 /** 저장이 안 될 때의 마지막 수단 — 텍스트는 클립보드로라도 건네준다 */
