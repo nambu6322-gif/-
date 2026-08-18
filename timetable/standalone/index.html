@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+<title>시간표 · 1학년 2반</title>
+<meta name="description" content="1학년 2반 주간 시간표 — 요일별로 무슨 수업인지 한눈에.">
+<meta name="theme-color" content="#eaf0ff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0e1a" media="(prefers-color-scheme: dark)">
+<style>
+/* ── 석현석현이 앱과 같은 토큰 (globals.css 사본) ───────────────── */
+:root{
+  --brand:#3182f6;--brand-strong:#1b64da;--brand-soft:#3182f624;
+  --glass-bg:#ffffff8c;--glass-bg-strong:#ffffffb8;--glass-border:#ffffffb3;
+  --glass-highlight:#ffffffe6;--glass-shadow:0 8px 32px #1f2f5c29;--glass-blur:20px;
+  --text:#1a1f2b;--text-weak:#5b6472;--text-faint:#949cab;
+  --bg-0:#e9f0ff;--bg-1:#eef2ff;
+  --blob-a:#a5c8ff;--blob-b:#c9b8ff;--blob-c:#b8ecff;--blob-d:#ffd6ec;
+  --r-sm:12px;--r-md:18px;--r-lg:26px;--r-xl:34px;
+  --font:-apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Segoe UI","Malgun Gothic","Noto Sans KR",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --brand:#4b93ff;--brand-strong:#78abff;--brand-soft:#4b93ff2e;
+  --glass-bg:#1c223480;--glass-bg-strong:#20273cad;--glass-border:#ffffff24;
+  --glass-highlight:#ffffff38;--glass-shadow:0 10px 40px #00000080;
+  --text:#eef1f8;--text-weak:#a6adbd;--text-faint:#6b7385;
+  --bg-0:#070b16;--bg-1:#0d1424;
+  --blob-a:#12336b;--blob-b:#3a2a6b;--blob-c:#123a52;--blob-d:#5a2647;
+  color-scheme:dark;
+}}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{max-width:100vw;min-height:100%}
+body{font-family:var(--font);color:var(--text);background:var(--bg-1);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizelegibility;overflow-x:hidden}
+body::before{content:"";z-index:-1;position:fixed;inset:-20%;filter:saturate(1.1);
+  background:
+    radial-gradient(38vmax 38vmax at 12% 18%,var(--blob-a),transparent 60%),
+    radial-gradient(34vmax 34vmax at 88% 12%,var(--blob-b),transparent 60%),
+    radial-gradient(40vmax 40vmax at 78% 88%,var(--blob-c),transparent 62%),
+    radial-gradient(30vmax 30vmax at 22% 82%,var(--blob-d),transparent 60%),
+    linear-gradient(160deg,var(--bg-0),var(--bg-1));
+  animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{0%{transform:translate(0,0) scale(1)}to{transform:translateY(-3%) scale(1.08)}}
+@media (prefers-reduced-motion:reduce){body::before{animation:none}}
+.glass{position:relative;background:var(--glass-bg);
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(1.8);
+  backdrop-filter:blur(var(--glass-blur)) saturate(1.8);
+  border:1px solid var(--glass-border);border-radius:var(--r-lg);box-shadow:var(--glass-shadow)}
+
+/* ── 시간표 ──────────────────────────────────────────────────── */
+.page{min-height:100dvh;display:flex;align-items:flex-start;justify-content:center;padding:1.5rem .75rem 3rem}
+.wrap{width:100%;max-width:960px;padding:1.25rem;display:flex;flex-direction:column;gap:1rem}
+
+.head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+.titles{display:flex;flex-direction:column;gap:.15rem}
+.eyebrow{font-size:.8rem;font-weight:700;letter-spacing:.02em;color:var(--brand)}
+.title{font-size:1.35rem;font-weight:800;letter-spacing:-.02em}
+
+.segmented{display:inline-flex;padding:.25rem;gap:.25rem;border-radius:var(--r-md);
+  background:var(--glass-bg-strong);border:1px solid var(--glass-border)}
+.segment{appearance:none;border:none;cursor:pointer;background:transparent;color:var(--text-weak);
+  font-family:inherit;font-size:.85rem;font-weight:700;padding:.45rem .85rem;
+  border-radius:calc(var(--r-md) - .25rem);transition:color .15s,background .15s}
+.segment:hover{color:var(--text)}
+.segment[aria-selected="true"]{color:#fff;background:linear-gradient(180deg,var(--brand),var(--brand-strong));
+  box-shadow:0 4px 12px var(--brand-soft)}
+
+.now{display:flex;align-items:center;gap:.85rem;padding:.9rem 1rem;border-radius:var(--r-md);
+  background:var(--glass-bg-strong);border:1px solid var(--glass-border)}
+.now-dot{flex:none;width:.65rem;height:.65rem;border-radius:50%;background:var(--sc,var(--brand));
+  animation:pulse 2.4s ease-out infinite}
+.now[data-live="false"] .now-dot{animation:none;opacity:.45}
+@keyframes pulse{
+  0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--sc,var(--brand)) 55%,transparent)}
+  70%{box-shadow:0 0 0 .6rem transparent}
+  100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){.now-dot{animation:none}}
+.now-text{display:flex;flex-direction:column;gap:.1rem;min-width:0}
+.now-label{font-size:.75rem;font-weight:700;color:var(--text-faint);letter-spacing:.02em}
+.now-main{font-size:1.05rem;font-weight:800;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now-sub{font-size:.85rem;color:var(--text-weak)}
+
+.grid-scroll{overflow-x:auto;margin:0 -.25rem;padding:0 .25rem .25rem}
+.grid{display:grid;grid-template-columns:3rem repeat(5,minmax(5.6rem,1fr));gap:.35rem;min-width:33rem}
+.grid-row{display:contents}
+.day-head,.period-head{display:flex;align-items:center;justify-content:center;
+  font-size:.85rem;font-weight:700;color:var(--text-weak);padding:.4rem 0}
+.period-head{flex-direction:column;gap:.1rem;line-height:1.2}
+.period-time{font-size:.62rem;font-weight:600;color:var(--text-faint);font-variant-numeric:tabular-nums}
+.day-head[data-today="true"]{color:#fff;border-radius:var(--r-sm);
+  background:linear-gradient(180deg,var(--brand),var(--brand-strong));box-shadow:0 4px 12px var(--brand-soft)}
+
+.cell{--sc:var(--text-faint);position:relative;display:flex;align-items:center;justify-content:center;
+  text-align:center;min-height:3.1rem;padding:.4rem .35rem;border-radius:var(--r-sm);
+  border:1px solid transparent;background:color-mix(in srgb,var(--sc) 12%,transparent);
+  color:var(--text);font-size:.78rem;font-weight:700;line-height:1.25;word-break:keep-all}
+.cell::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;opacity:.85;
+  border-radius:var(--r-sm) 0 0 var(--r-sm);background:var(--sc)}
+.cell.empty{background:transparent;border-style:dashed;border-color:var(--glass-border)}
+.cell.empty::before{display:none}
+.cell[data-today="true"]{background:color-mix(in srgb,var(--sc) 22%,transparent)}
+.cell[data-now="true"]{border-color:var(--sc);box-shadow:0 0 0 3px color-mix(in srgb,var(--sc) 25%,transparent)}
+.now-badge{position:absolute;top:-.45rem;right:-.2rem;padding:.1rem .35rem;border-radius:999px;
+  background:var(--sc);color:#fff;font-size:.58rem;font-weight:800;letter-spacing:.02em}
+
+.day-tabs{display:flex;gap:.4rem;overflow-x:auto;padding-bottom:.2rem}
+.day-tab{appearance:none;cursor:pointer;flex:1 1 0;min-width:3.2rem;border:1px solid var(--glass-border);
+  background:var(--glass-bg-strong);color:var(--text-weak);font-family:inherit;font-size:.9rem;
+  font-weight:700;padding:.55rem .5rem .78rem;border-radius:var(--r-md);position:relative;
+  transition:color .15s,background .15s,transform .12s}
+.day-tab:active{transform:scale(.97)}
+.day-tab[aria-selected="true"]{color:#fff;border-color:transparent;
+  background:linear-gradient(180deg,var(--brand),var(--brand-strong));box-shadow:0 4px 12px var(--brand-soft)}
+/* 오늘 요일 탭에는 라벨 아래 점을 찍는다. */
+.day-tab[data-today="true"]::after{content:"";position:absolute;left:50%;bottom:.32rem;
+  transform:translateX(-50%);width:.28rem;height:.28rem;border-radius:50%;background:var(--brand)}
+.day-tab[data-today="true"][aria-selected="true"]::after{background:#fff}
+
+.list{display:flex;flex-direction:column;gap:.4rem}
+.row{--sc:var(--text-faint);display:grid;grid-template-columns:2.6rem 1fr auto;align-items:center;
+  gap:.75rem;padding:.7rem .85rem;border-radius:var(--r-md);border:1px solid transparent;
+  background:color-mix(in srgb,var(--sc) 10%,transparent)}
+.row[data-now="true"]{border-color:var(--sc);box-shadow:0 0 0 3px color-mix(in srgb,var(--sc) 22%,transparent)}
+.row-no{display:flex;align-items:center;justify-content:center;width:2.6rem;height:2.6rem;
+  border-radius:50%;background:var(--sc);color:#fff;font-size:.95rem;font-weight:800}
+.row-body{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.row-subject{font-size:1rem;font-weight:800;letter-spacing:-.01em;word-break:keep-all}
+.row-area{font-size:.75rem;font-weight:700;color:var(--sc)}
+.row-time{font-size:.82rem;font-weight:600;color:var(--text-weak);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lunch{display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.5rem;
+  border-radius:var(--r-md);border:1px dashed var(--glass-border);color:var(--text-faint);
+  font-size:.82rem;font-weight:700}
+.day-empty{padding:2rem 1rem;text-align:center;color:var(--text-faint);font-weight:700}
+
+.legend{display:flex;flex-wrap:wrap;gap:.4rem .75rem;padding-top:.25rem}
+.legend-item{--sc:var(--text-faint);display:inline-flex;align-items:center;gap:.35rem;
+  font-size:.74rem;font-weight:700;color:var(--text-weak)}
+.legend-swatch{width:.6rem;height:.6rem;border-radius:.2rem;background:var(--sc)}
+
+/* 과목 계열 색 */
+[data-area="국어"]{--sc:#e64980}
+[data-area="영어"]{--sc:#f76707}
+[data-area="체육"]{--sc:#f08c00}
+[data-area="생명"]{--sc:#2f9e44}
+[data-area="지구과학"]{--sc:#0ca678}
+[data-area="정보"]{--sc:#1098ad}
+[data-area="수학"]{--sc:#1c7ed6}
+[data-area="물리"]{--sc:#7048e8}
+[data-area="연구"]{--sc:#ae3ec9}
+[data-area="창체"]{--sc:#868e96}
+@media (prefers-color-scheme:dark){
+  [data-area="국어"]{--sc:#ff8cba}
+  [data-area="영어"]{--sc:#ff9f5a}
+  [data-area="체육"]{--sc:#ffc861}
+  [data-area="생명"]{--sc:#69db7c}
+  [data-area="지구과학"]{--sc:#38d9a9}
+  [data-area="정보"]{--sc:#3bc9db}
+  [data-area="수학"]{--sc:#74b8ff}
+  [data-area="물리"]{--sc:#b197fc}
+  [data-area="연구"]{--sc:#e599f7}
+  [data-area="창체"]{--sc:#adb5bd}
+  .row-no,.now-badge{color:#10141f}
+}
+
+@media (max-width:520px){
+  .wrap{padding:1rem .85rem}
+  .title{font-size:1.2rem}
+  .now-main{font-size:.98rem}
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <section class="glass wrap">
+    <header class="head">
+      <div class="titles">
+        <span class="eyebrow">시간표</span>
+        <h1 class="title" id="class-name">1학년 2반</h1>
+      </div>
+      <div class="segmented" role="tablist" aria-label="시간표 보기 방식">
+        <button type="button" role="tab" class="segment" data-view="week" aria-selected="true">주간표</button>
+        <button type="button" role="tab" class="segment" data-view="day" aria-selected="false">요일별</button>
+      </div>
+    </header>
+
+    <div class="now" id="now" data-live="false">
+      <span class="now-dot" aria-hidden="true"></span>
+      <span class="now-text">
+        <span class="now-label" id="now-label">지금</span>
+        <span class="now-main" id="now-main">불러오는 중…</span>
+        <span class="now-sub" id="now-sub"></span>
+      </span>
+    </div>
+
+    <div id="view-week">
+      <div class="grid-scroll"><div class="grid" id="grid" role="table" aria-label="1학년 2반 주간 시간표"></div></div>
+    </div>
+
+    <div id="view-day" hidden>
+      <div class="day-tabs" id="day-tabs" role="tablist" aria-label="요일 선택"></div>
+      <div id="day-body"></div>
+    </div>
+
+    <div class="legend" id="legend"></div>
+  </section>
+</main>
+
+<script>
+/* ── 데이터 ───────────────────────────────────────────────────────
+   시간표를 바꿀 일이 생기면 아래 SCHEDULE / PERIODS 만 고치면 된다. */
+const CLASS_NAME = '1학년 2반';
+const DAYS = ['월', '화', '수', '목', '금'];
+
+const PERIODS = [
+  { no: 1, start: '08:40', end: '09:30' },
+  { no: 2, start: '09:40', end: '10:30' },
+  { no: 3, start: '10:40', end: '11:30' },
+  { no: 4, start: '11:40', end: '12:30' },
+  { no: 5, start: '13:30', end: '14:20' },
+  { no: 6, start: '14:30', end: '15:20' },
+  { no: 7, start: '15:30', end: '16:20' },
+];
+const LUNCH = { start: '12:30', end: '13:30' };
+
+/* SCHEDULE[교시][요일] — 빈 시간은 null */
+const SCHEDULE = [
+  ['공통국어2',     '미적분Ⅰ',       '물질과 에너지',  '미적분Ⅰ',       '전자기와 양자'],
+  ['지구시스템과학', '공통국어2',      '미적분Ⅰ',       '대수',           '세포와 물질대사'],
+  ['전자기와 양자',  '정보과학',       '지구시스템과학', '공통영어2',      '공통영어2'],
+  ['대수',          '체육2',          '세포와 물질대사', '체육2',          '물질과 에너지'],
+  ['공통영어2',      '세포와 물질대사', '공통국어2',      '정보과학',       '대수'],
+  ['정보과학',       '동아리 활동',    '전자기와 양자',   '과제 연구(R&E)', '지구시스템과학'],
+  ['물질과 에너지',  '동아리 활동',    '자율·자치 활동',  '과제 연구(R&E)', null],
+];
+
+const SUBJECT_AREA = {
+  '공통국어2': '국어', '공통영어2': '영어',
+  '미적분Ⅰ': '수학', '대수': '수학',
+  '물질과 에너지': '물리', '전자기와 양자': '물리',
+  '세포와 물질대사': '생명', '지구시스템과학': '지구과학',
+  '정보과학': '정보', '체육2': '체육',
+  '동아리 활동': '창체', '자율·자치 활동': '창체',
+  '과제 연구(R&E)': '연구',
+};
+const areaOf = (subject) => SUBJECT_AREA[subject] || '창체';
+
+/* ── 시간 계산 ─────────────────────────────────────────────────── */
+const toMinutes = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+};
+
+function humanizeMinutes(total) {
+  const m = Math.max(0, Math.round(total));
+  if (m < 60) return m + '분';
+  const h = Math.floor(m / 60), rest = m % 60;
+  return rest === 0 ? h + '시간' : h + '시간 ' + rest + '분';
+}
+
+/* 기기 시간대와 상관없이 한국 시각을 읽는다. */
+function seoulNow(base) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Seoul', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(base || new Date());
+  const get = (type) => (parts.find((p) => p.type === type) || {}).value || '';
+  const weekday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(get('weekday'));
+  const hour = Number(get('hour')) % 24;   // 자정을 24로 주는 구현 대비
+  return { weekday, minutes: hour * 60 + Number(get('minute')) };
+}
+
+const isSchoolDay = (weekday) => weekday >= 0 && weekday <= 4;
+
+function slotsOfDay(day) {
+  const out = [];
+  PERIODS.forEach((period, periodIndex) => {
+    const subject = SCHEDULE[periodIndex][day];
+    if (subject) out.push({ periodIndex, period, day, subject });
+  });
+  return out;
+}
+
+function nowState(now) {
+  const nextSchoolDay = (from) => {
+    for (let step = 1; step <= 7; step += 1) {
+      const day = (from + step) % 7;
+      if (!isSchoolDay(day)) continue;
+      const slots = slotsOfDay(day);
+      if (slots.length) return slots[0];
+    }
+    return null;
+  };
+
+  if (!isSchoolDay(now.weekday)) {
+    const next = nextSchoolDay(now.weekday);
+    return next ? { kind: 'weekend', nextDay: next.day, nextSlot: next } : { kind: 'empty' };
+  }
+
+  const today = slotsOfDay(now.weekday);
+  if (!today.length) {
+    const next = nextSchoolDay(now.weekday);
+    return next ? { kind: 'after', nextDay: next.day, nextSlot: next } : { kind: 'empty' };
+  }
+
+  const first = today[0], last = today[today.length - 1];
+
+  if (now.minutes < toMinutes(first.period.start)) {
+    return { kind: 'before', nextSlot: first, minutesUntil: toMinutes(first.period.start) - now.minutes };
+  }
+  if (now.minutes >= toMinutes(last.period.end)) {
+    const next = nextSchoolDay(now.weekday);
+    return next ? { kind: 'after', nextDay: next.day, nextSlot: next } : { kind: 'empty' };
+  }
+
+  for (let i = 0; i < today.length; i += 1) {
+    const slot = today[i];
+    const start = toMinutes(slot.period.start), end = toMinutes(slot.period.end);
+
+    if (now.minutes >= start && now.minutes < end) {
+      return { kind: 'during', slot, minutesLeft: end - now.minutes, nextSlot: today[i + 1] || null };
+    }
+
+    const next = today[i + 1];
+    if (next && now.minutes >= end && now.minutes < toMinutes(next.period.start)) {
+      return {
+        kind: 'break',
+        nextSlot: next,
+        minutesUntil: toMinutes(next.period.start) - now.minutes,
+        isLunch: now.minutes >= toMinutes(LUNCH.start) && now.minutes < toMinutes(LUNCH.end),
+      };
+    }
+  }
+  return { kind: 'empty' };
+}
+
+/* ── 화면 ─────────────────────────────────────────────────────── */
+const el = (tag, props, children) => {
+  const node = document.createElement(tag);
+  Object.entries(props || {}).forEach(([key, value]) => {
+    if (value === null || value === undefined || value === false) return;
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value);
+  });
+  (children || []).forEach((child) => node.appendChild(child));
+  return node;
+};
+
+let view = 'week';
+let selectedDay = 0;
+let now = seoulNow();
+
+document.getElementById('class-name').textContent = CLASS_NAME;
+
+function today() {
+  return isSchoolDay(now.weekday) ? now.weekday : null;
+}
+
+function currentPeriodIndex() {
+  const state = nowState(now);
+  return state.kind === 'during' ? state.slot.periodIndex : null;
+}
+
+function renderNow() {
+  const state = nowState(now);
+  const box = document.getElementById('now');
+  let area = null, label = '지금', main = '', sub = '', live = false;
+
+  if (state.kind === 'during') {
+    area = areaOf(state.slot.subject);
+    label = state.slot.period.no + '교시 진행 중';
+    main = state.slot.subject;
+    sub = humanizeMinutes(state.minutesLeft) + ' 남음'
+      + (state.nextSlot ? ' · 다음은 ' + state.nextSlot.subject : ' · 오늘 마지막 수업');
+    live = true;
+  } else if (state.kind === 'break') {
+    area = areaOf(state.nextSlot.subject);
+    label = state.isLunch ? '점심시간' : '쉬는 시간';
+    main = '다음 ' + state.nextSlot.period.no + '교시 ' + state.nextSlot.subject;
+    sub = humanizeMinutes(state.minutesUntil) + ' 뒤 시작 · ' + state.nextSlot.period.start;
+  } else if (state.kind === 'before') {
+    area = areaOf(state.nextSlot.subject);
+    label = '오늘 첫 수업';
+    main = state.nextSlot.period.no + '교시 ' + state.nextSlot.subject;
+    sub = state.nextSlot.period.start + ' 시작 · ' + humanizeMinutes(state.minutesUntil) + ' 남음';
+  } else if (state.kind === 'after') {
+    area = areaOf(state.nextSlot.subject);
+    label = '오늘 수업 끝!';
+    main = '다음은 ' + DAYS[state.nextDay] + '요일 ' + state.nextSlot.subject;
+    sub = state.nextSlot.period.no + '교시 · ' + state.nextSlot.period.start;
+  } else if (state.kind === 'weekend') {
+    area = areaOf(state.nextSlot.subject);
+    label = '주말';
+    main = DAYS[state.nextDay] + '요일 1교시는 ' + state.nextSlot.subject;
+    sub = state.nextSlot.period.start + ' 시작';
+  } else {
+    main = '수업 없음';
+  }
+
+  box.dataset.live = String(live);
+  if (area) box.dataset.area = area; else delete box.dataset.area;
+  document.getElementById('now-label').textContent = label;
+  document.getElementById('now-main').textContent = main;
+  document.getElementById('now-sub').textContent = sub;
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  const todayIndex = today();
+  const currentIndex = currentPeriodIndex();
+  grid.textContent = '';
+
+  const headRow = el('div', { class: 'grid-row', role: 'row' }, [
+    el('div', { role: 'columnheader', 'aria-label': '교시' }),
+  ]);
+  DAYS.forEach((name, index) => {
+    headRow.appendChild(el('div', {
+      class: 'day-head', role: 'columnheader', text: name,
+      'data-today': String(todayIndex === index),
+    }));
+  });
+  grid.appendChild(headRow);
+
+  PERIODS.forEach((period, periodIndex) => {
+    const row = el('div', { class: 'grid-row', role: 'row' }, [
+      el('div', { class: 'period-head', role: 'rowheader' }, [
+        el('span', { text: String(period.no) }),
+        el('span', { class: 'period-time', text: period.start }),
+      ]),
+    ]);
+
+    DAYS.forEach((dayName, dayIndex) => {
+      const subject = SCHEDULE[periodIndex][dayIndex];
+      const isToday = todayIndex === dayIndex;
+      const isNow = isToday && currentIndex === periodIndex;
+
+      if (!subject) {
+        row.appendChild(el('div', {
+          class: 'cell empty', role: 'cell',
+          'aria-label': dayName + '요일 ' + period.no + '교시 수업 없음',
+        }));
+        return;
+      }
+
+      const cell = el('div', {
+        class: 'cell', role: 'cell', text: subject,
+        'data-area': areaOf(subject),
+        'data-today': String(isToday),
+        'data-now': String(isNow),
+        'aria-current': isNow ? 'time' : null,
+        'aria-label': dayName + '요일 ' + period.no + '교시 ' + subject,
+      });
+      if (isNow) cell.appendChild(el('span', { class: 'now-badge', text: '지금' }));
+      row.appendChild(cell);
+    });
+
+    grid.appendChild(row);
+  });
+}
+
+function renderDay() {
+  const tabs = document.getElementById('day-tabs');
+  const body = document.getElementById('day-body');
+  const todayIndex = today();
+  const currentIndex = currentPeriodIndex();
+
+  tabs.textContent = '';
+  DAYS.forEach((name, index) => {
+    const tab = el('button', {
+      type: 'button', role: 'tab', class: 'day-tab', text: name,
+      'aria-selected': String(selectedDay === index),
+      'data-today': String(todayIndex === index),
+    });
+    tab.addEventListener('click', () => { selectedDay = index; renderDay(); });
+    tabs.appendChild(tab);
+  });
+
+  body.textContent = '';
+  const slots = slotsOfDay(selectedDay);
+  if (!slots.length) {
+    body.appendChild(el('p', { class: 'day-empty', text: '이 날은 등록된 수업이 없어요.' }));
+    return;
+  }
+
+  const list = el('div', { class: 'list' });
+  const lunchBefore = slots.findIndex((s) => toMinutes(s.period.start) >= toMinutes(LUNCH.end));
+
+  slots.forEach((slot, i) => {
+    if (i === lunchBefore && i > 0) {
+      list.appendChild(el('p', {
+        class: 'lunch', text: '점심시간 · ' + LUNCH.start + '–' + LUNCH.end,
+      }));
+    }
+
+    const isNow = todayIndex === selectedDay && currentIndex === slot.periodIndex;
+    list.appendChild(el('div', {
+      class: 'row', 'data-area': areaOf(slot.subject),
+      'data-now': String(isNow), 'aria-current': isNow ? 'time' : null,
+    }, [
+      el('span', { class: 'row-no', text: String(slot.period.no) }),
+      el('span', { class: 'row-body' }, [
+        el('span', { class: 'row-subject', text: slot.subject }),
+        el('span', { class: 'row-area', text: areaOf(slot.subject) + (isNow ? ' · 지금' : '') }),
+      ]),
+      el('span', { class: 'row-time', text: slot.period.start + '–' + slot.period.end }),
+    ]));
+  });
+
+  body.appendChild(list);
+}
+
+function renderLegend() {
+  const legend = document.getElementById('legend');
+  const seen = [];
+  SCHEDULE.forEach((row) => row.forEach((subject) => {
+    if (!subject) return;
+    const area = areaOf(subject);
+    if (!seen.includes(area)) seen.push(area);
+  }));
+
+  legend.textContent = '';
+  seen.forEach((area) => {
+    legend.appendChild(el('span', { class: 'legend-item', 'data-area': area }, [
+      el('i', { class: 'legend-swatch', 'aria-hidden': 'true' }),
+      el('span', { text: area }),
+    ]));
+  });
+}
+
+function setView(next) {
+  view = next;
+  document.querySelectorAll('.segment').forEach((button) => {
+    button.setAttribute('aria-selected', String(button.dataset.view === view));
+  });
+  document.getElementById('view-week').hidden = view !== 'week';
+  document.getElementById('view-day').hidden = view !== 'day';
+  if (view === 'day') renderDay(); else renderGrid();
+}
+
+function refresh() {
+  now = seoulNow();
+  renderNow();
+  if (view === 'week') renderGrid(); else renderDay();
+}
+
+document.querySelectorAll('.segment').forEach((button) => {
+  button.addEventListener('click', () => setView(button.dataset.view));
+});
+
+if (isSchoolDay(now.weekday)) selectedDay = now.weekday;
+renderLegend();
+setView(window.matchMedia('(max-width: 640px)').matches ? 'day' : 'week');
+renderNow();
+setInterval(refresh, 30000);
+</script>
+</body>
+</html>

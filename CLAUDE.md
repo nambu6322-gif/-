@@ -5,7 +5,10 @@ Guidance for Claude Code and other AI assistants working in this repository.
 ## Repository
 
 - Remote: `nambu6322-gif/-` (the repository name is the single character `-`)
-- Contents: a single self-contained HTML tool, `breadboard-editor.html`.
+- Contents: a self-contained HTML tool, `breadboard-editor.html`, plus an
+  unrelated drop-in feature under `timetable/`. They share nothing but the
+  repository — see `timetable/README.md`, and everything else in this file
+  describes the breadboard editor only.
 
 Do **not** rename `breadboard-editor.html`. The published Artifact is keyed by
 that file path — a different path claims a new Artifact URL, and the circuits
@@ -29,6 +32,8 @@ renamed deploy could no longer reach them.
 breadboard-editor.html   전체 도구 (HTML + CSS + JS 한 파일)
 vercel.json              정적 배포 설정 (루트를 편집기로 넘긴다)
 README.md                열어 보기 · 배포 안내
+timetable/               석현석현이 앱(seokhyun.vercel.app)에 붙일 반 시간표.
+                         이 저장소의 편집기와는 무관하다 — timetable/README.md 참고
 ```
 
 There is no build step, no dependency manifest, and no framework. The file is

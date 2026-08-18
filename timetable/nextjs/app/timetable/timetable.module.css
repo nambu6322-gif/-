@@ -1,0 +1,482 @@
+/*
+ * 시간표 스타일.
+ * 색·둥근모서리·글래스는 앱 globals.css 의 토큰(--brand, --glass-bg, --r-md …)을
+ * 그대로 쓴다. 여기서 새로 정하는 건 과목 계열 색(--sc)뿐이다.
+ */
+
+.wrap {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* ---------------- 헤더 ---------------- */
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.eyebrow {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--brand);
+}
+
+.title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* 주간 / 요일별 전환 */
+.segmented {
+  display: inline-flex;
+  padding: 0.25rem;
+  gap: 0.25rem;
+  border-radius: var(--r-md);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+}
+
+.segment {
+  appearance: none;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-weak);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  padding: 0.45rem 0.85rem;
+  border-radius: calc(var(--r-md) - 0.25rem);
+  transition: color 0.15s, background 0.15s;
+}
+
+.segment:hover { color: var(--text); }
+
+.segmentOn {
+  color: #fff;
+  background: linear-gradient(180deg, var(--brand), var(--brand-strong));
+  box-shadow: 0 4px 12px var(--brand-soft);
+}
+
+/* ---------------- 현재 상태 배너 ---------------- */
+
+.now {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--r-md);
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+}
+
+.nowDot {
+  flex: none;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--sc, var(--brand));
+  box-shadow: 0 0 0 0 var(--sc, var(--brand));
+  animation: pulse 2.4s ease-out infinite;
+}
+
+.nowDotIdle { animation: none; opacity: 0.45; }
+
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sc, var(--brand)) 55%, transparent); }
+  70%  { box-shadow: 0 0 0 0.6rem transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nowDot { animation: none; }
+}
+
+.nowText { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+
+.nowLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-faint);
+  letter-spacing: 0.02em;
+}
+
+.nowMain {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nowSub { font-size: 0.85rem; color: var(--text-weak); }
+
+/* ---------------- 주간표 ---------------- */
+
+.gridScroll { overflow-x: auto; margin: 0 -0.25rem; padding: 0 0.25rem 0.25rem; }
+
+.grid {
+  display: grid;
+  grid-template-columns: 3rem repeat(5, minmax(5.6rem, 1fr));
+  gap: 0.35rem;
+  min-width: 33rem;
+}
+
+/* 행 래퍼는 표 의미(role="row")만 담당하고 배치는 바깥 그리드에 맡긴다. */
+.gridRow { display: contents; }
+
+.dayHead,
+.periodHead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-weak);
+  padding: 0.4rem 0;
+}
+
+.periodHead { flex-direction: column; gap: 0.1rem; line-height: 1.2; }
+
+.periodTime {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.dayHeadToday {
+  color: #fff;
+  background: linear-gradient(180deg, var(--brand), var(--brand-strong));
+  border-radius: var(--r-sm);
+  box-shadow: 0 4px 12px var(--brand-soft);
+}
+
+.cell {
+  --sc: var(--text-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 3.1rem;
+  padding: 0.4rem 0.35rem;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--sc) 12%, transparent);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+  word-break: keep-all;
+  position: relative;
+}
+
+.cell::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: var(--r-sm) 0 0 var(--r-sm);
+  background: var(--sc);
+  opacity: 0.85;
+}
+
+.cellEmpty {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--glass-border);
+}
+
+.cellEmpty::before { display: none; }
+
+.cellToday { background: color-mix(in srgb, var(--sc) 22%, transparent); }
+
+.cellNow {
+  border-color: var(--sc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc) 25%, transparent);
+}
+
+.nowBadge {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.2rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 999px;
+  background: var(--sc);
+  color: #fff;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+/* ---------------- 요일별 보기 ---------------- */
+
+.dayTabs {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+}
+
+.dayTab {
+  appearance: none;
+  cursor: pointer;
+  flex: 1 1 0;
+  min-width: 3.2rem;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--text-weak);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.55rem 0.5rem 0.78rem;
+  border-radius: var(--r-md);
+  position: relative;
+  transition: color 0.15s, background 0.15s, transform 0.12s;
+}
+
+.dayTab:active { transform: scale(0.97); }
+
+.dayTabOn {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--brand), var(--brand-strong));
+  box-shadow: 0 4px 12px var(--brand-soft);
+}
+
+/* 오늘 요일 탭에는 라벨 아래 점을 찍는다. */
+.dayTabToday::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.32rem;
+  transform: translateX(-50%);
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.dayTabOn.dayTabToday::after { background: #fff; }
+
+.list { display: flex; flex-direction: column; gap: 0.4rem; }
+
+.listItem { display: flex; flex-direction: column; gap: 0.4rem; }
+
+.row {
+  --sc: var(--text-faint);
+  display: grid;
+  grid-template-columns: 2.6rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--sc) 10%, transparent);
+  border: 1px solid transparent;
+}
+
+.rowNow {
+  border-color: var(--sc);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc) 22%, transparent);
+}
+
+.rowNo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--sc);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.rowBody { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+
+.rowSubject {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.rowArea { font-size: 0.75rem; font-weight: 700; color: var(--sc); }
+
+.rowTime {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-weak);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lunch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--glass-border);
+  color: var(--text-faint);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.dayEmpty {
+  padding: 2rem 1rem;
+  text-align: center;
+  color: var(--text-faint);
+  font-weight: 700;
+}
+
+/* ---------------- 범례 ---------------- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  padding-top: 0.25rem;
+}
+
+.legendItem {
+  --sc: var(--text-faint);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-weak);
+}
+
+.legendSwatch {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 0.2rem;
+  background: var(--sc);
+}
+
+/* ---------------- 페이지 / 홈 요약 카드 ---------------- */
+
+.page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1.5rem 0.75rem 3rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1.1rem 1.15rem;
+  /* 링크로 감싸도 카드처럼 보이게 — 앱 globals 에 기대지 않는다. */
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.12s;
+}
+
+.card:active { transform: scale(0.99); }
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cardMore {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.cardLine {
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.pill {
+  --sc: var(--text-faint);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--sc) 14%, transparent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pill b { color: var(--sc); font-weight: 800; }
+
+.pillNow {
+  border-color: var(--sc);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc) 22%, transparent);
+}
+
+/* 이미 지나간 교시는 흐리게. */
+.pillDone { opacity: 0.45; }
+
+/* ---------------- 과목 계열 색 ---------------- */
+
+.areaKorean      { --sc: #e64980; }
+.areaEnglish      { --sc: #f76707; }
+.areaPe      { --sc: #f08c00; }
+.areaBio      { --sc: #2f9e44; }
+.areaEarth  { --sc: #0ca678; }
+.areaInfo      { --sc: #1098ad; }
+.areaMath      { --sc: #1c7ed6; }
+.areaPhysics      { --sc: #7048e8; }
+.areaResearch      { --sc: #ae3ec9; }
+.areaActivity      { --sc: #868e96; }
+
+@media (prefers-color-scheme: dark) {
+  .areaKorean      { --sc: #ff8cba; }
+  .areaEnglish      { --sc: #ff9f5a; }
+  .areaPe      { --sc: #ffc861; }
+  .areaBio      { --sc: #69db7c; }
+  .areaEarth  { --sc: #38d9a9; }
+  .areaInfo      { --sc: #3bc9db; }
+  .areaMath      { --sc: #74b8ff; }
+  .areaPhysics      { --sc: #b197fc; }
+  .areaResearch      { --sc: #e599f7; }
+  .areaActivity      { --sc: #adb5bd; }
+
+  /* 어두운 배경에선 옅은 색 위 흰 글씨가 안 읽혀서 글자색을 뒤집는다. */
+  .rowNo { color: #10141f; }
+  .nowBadge { color: #10141f; }
+}
+
+@media (max-width: 520px) {
+  .wrap { padding: 1rem 0.85rem; }
+  .title { font-size: 1.2rem; }
+  .nowMain { font-size: 0.98rem; }
+}
